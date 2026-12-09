@@ -1,0 +1,29 @@
+blueprint:
+  name: ZBee420 - NFC Tap and Magnet Action
+  description: >
+    Run Home Assistant actions when tapping your ZBee420 tag with an NFC phone or triggering
+    its built-in magnetic reed switch (both publish action toggle). Note: in Zigbee2MQTT 2.x
+    this requires homeassistant.legacy_action_sensor enabled, or you can use MQTT Device Triggers directly.
+  domain: automation
+  input:
+    action_sensor:
+      name: Tag Action Sensor
+      description: Select the ZBee420 action sensor entity (for example sensor.zbee420_1_action).
+      selector:
+        entity:
+          domain: sensor
+    tap_actions:
+      name: Actions on NFC Tap or Magnet Trigger
+      default: []
+      selector:
+        action:
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input action_sensor
+    to: "toggle"
+
+actions: !input tap_actions
