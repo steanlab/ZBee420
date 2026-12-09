@@ -50,6 +50,9 @@ Connect a bidirectional SWire/UART programmer (such as a Raspberry Pi Pico runni
 | `VCC` | `3V3` | `3.3V` | Power target at 3.3 V with batteries removed |
 | `GND` | `GND` | `GND` | Common ground reference |
 
+<img width="2664" height="1968" alt="case-back" src="https://github.com/user-attachments/assets/c05b6211-fc1f-4db8-b6c6-6478ca8421ae" />
+
+
 ### Method 1: Bidirectional SWire Flashing via `TLSR825xComFlasher.py` (Recommended)
 
 Clone [pvvx/TlsrComSwireWriter](https://github.com/pvvx/TlsrComSwireWriter) and check your serial device path (for example `/dev/ttyACM4` or `COMx`). First read and verify two identical backups of the stock 512 KB flash:
