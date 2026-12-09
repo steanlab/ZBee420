@@ -1,0 +1,169 @@
+blueprint:
+  name: ZBee420 - Sensor Display
+  description: >
+    Displays 1 or 2 Home Assistant sensor values on a Hanshow Stellar-XL-3N@ 4.2-inch
+    (ZBee420) e-paper tag via Zigbee2MQTT, with built-in battery-saving refresh throttling.
+  domain: automation
+  input:
+    z2m_base_topic:
+      name: Zigbee2MQTT Base Topic
+      default: zigbee2mqtt
+      selector:
+        text:
+    device_name:
+      name: Tag Friendly Name in Zigbee2MQTT
+      description: Exact device name from Zigbee2MQTT (for example ZBEE420-1).
+      selector:
+        text:
+    title:
+      name: Header Title
+      default: Room
+      selector:
+        text:
+    icon:
+      name: Icon
+      default: thermometer
+      selector:
+        select:
+          options:
+            - none
+            - thermometer
+            - humidity
+            - sun
+            - cloud
+            - rain
+            - snow
+            - flame
+            - water_drop
+            - wifi
+            - plug
+            - lightbulb
+            - home
+    primary_sensor:
+      name: Primary Sensor (Big Value)
+      selector:
+        entity:
+          domain: sensor
+    secondary_sensor:
+      name: Secondary Sensor (Optional Subtitle)
+      default: ""
+      selector:
+        entity:
+          domain: sensor
+    secondary_prefix:
+      name: Secondary Sensor Prefix
+      default: "Humidity:"
+      selector:
+        text:
+    show_timestamp:
+      name: Show Update Time in Footer
+      description: Enabling this forces a screen refresh every interval even when values do not change.
+      default: false
+      selector:
+        boolean:
+    footer_prefix:
+      name: Footer Prefix
+      default: "Updated:"
+      selector:
+        text:
+    accent:
+      name: Text Accent Color
+      default: normal
+      selector:
+        select:
+          options:
+            - normal
+            - red
+    dark_mode:
+      name: Dark Theme (Invert)
+      default: false
+      selector:
+        boolean:
+    rotation:
+      name: Screen Rotation (degrees)
+      default: "0"
+      selector:
+        select:
+          options:
+            - "0"
+            - "90"
+            - "180"
+            - "270"
+    min_interval_minutes:
+      name: Minimum Refresh Interval (minutes)
+      description: Prevents frequent e-paper refreshes from draining the battery.
+      default: 15
+      selector:
+        number:
+          min: 5
+          max: 120
+          unit_of_measurement: min
+
+mode: single
+max_exceeded: silent
+
+variables:
+  base_topic: !input z2m_base_topic
+  dev_name: !input device_name
+  title_txt: !input title
+  icon_name: !input icon
+  primary_ent: !input primary_sensor
+  secondary_ent: !input secondary_sensor
+  sec_prefix: !input secondary_prefix
+  use_ts: !input show_timestamp
+  ts_prefix: !input footer_prefix
+  accent_col: !input accent
+  invert_flag: !input dark_mode
+  rot_deg: !input rotation
+  min_mins: !input min_interval_minutes
+
+triggers:
+  - trigger: state
+    entity_id: !input primary_sensor
+    id: sensor_change
+  - trigger: homeassistant
+    event: start
+    id: ha_start
+
+conditions:
+  - condition: template
+    value_template: "{{ states(primary_ent) not in ['unknown', 'unavailable', 'none', ''] }}"
+  - condition: template
+    value_template: >
+      {% if trigger.id == 'ha_start' %}
+        true
+      {% else %}
+        {{ this.attributes.last_triggered is none or
+           (now() - this.attributes.last_triggered).total_seconds() >= (min_mins | int(15) * 60) }}
+      {% endif %}
+
+actions:
+  - action: mqtt.publish
+    data:
+      topic: "{{ base_topic }}/{{ dev_name }}/set"
+      payload: >
+        {% set p_val = states(primary_ent) %}
+        {% set p_unit = state_attr(primary_ent, 'unit_of_measurement') or '' %}
+        {% set l1 = (p_val ~ p_unit) %}
+        {% if secondary_ent and states(secondary_ent) not in ['unknown', 'unavailable', 'none', ''] %}
+          {% set s_unit = state_attr(secondary_ent, 'unit_of_measurement') or '' %}
+          {% set l3 = (sec_prefix ~ ' ' ~ states(secondary_ent) ~ s_unit) | trim %}
+        {% else %}
+          {% set l3 = '' %}
+        {% endif %}
+        {% if use_ts %}
+          {% set l4 = (ts_prefix ~ ' ' ~ now().strftime('%H:%M')) | trim %}
+        {% else %}
+          {% set l4 = '' %}
+        {% endif %}
+        {{ {
+          'layout': 'sensor',
+          'icon': icon_name,
+          'line1': l1,
+          'line2': title_txt,
+          'line3': l3,
+          'line4': l4,
+          'accent': accent_col,
+          'invert': invert_flag,
+          'rotation': rot_deg
+        } | to_json }}
