@@ -44,22 +44,22 @@ On the Zigbee network, the device behaves as a sleepy Zigbee 3.0 End Device with
 
 ## Complete Flashing Guide
 
-Always remove the batteries before connecting a programmer and back up the full 512 KB stock flash before writing new firmware. Never run a full chip erase (`Erase All` / `ea`), as factory MAC and calibration data are stored in upper flash sectors `0x5E000..0x7FFFF` (and config sector `0x0C000..0x0C28F` on `420RN` is overwritten only if you replace the firmware image).
+Always remove the batteries before connecting a programmer and back up the full 512 KB stock flash before writing new firmware. Never run a full chip erase (`Erase All` / `ea`), as factory MAC and calibration data reside in upper sectors (`0x5E000..0x7FFFF` on `E31PA`) and board config resides in `0x0C000..0x0C28F` on `D5LW`.
 
 ### Wiring
 
-Connect a bidirectional SWire/UART programmer (such as a Raspberry Pi Pico running `TlsrComSwireWriter`, or a USB-UART adapter) to the debug pads on the tag PCB.
+Connect a bidirectional SWire/UART programmer (such as a Raspberry Pi Pico / RP2040-Zero running `TlsrComSwireWriter` or `hanshow-rp2040-programmer`) to the debug pads on the tag PCB.
 
-| Tag Pad | `TlsrComSwireWriter` / Pico | USB-UART Adapter | Notes |
-|---|---|---|---|
-| `SWS` (`PA7`) | `SWS` / `GP0` | `TXD` | Disconnect `SWS` before booting or use a 470 to 1000 Ohm series resistor because `PA7` also drives the active-low blue LED |
-| `NRST` | `NRST` / `RTS` / `GP3` | `RTS` (`TLSR825xComFlasher`) / `DTR` (WebSerial) | Hardware reset line used to wake from deep sleep and enter ROM bootloader |
-| `VCC` | `3V3` | `3.3V` | Power target at 3.3 V with batteries removed |
-| `GND` | `GND` | `GND` | Common ground reference |
+| Tag Pad | `TlsrComSwireWriter` / RP2040-Zero | Notes |
+|---|---|---|
+| `SWS` (`PA7`) | `SWS` / `GP0` (via 1 kOhm) + `GP1` | Disconnect `SWS` before booting or use a 470 to 1000 Ohm series resistor because `PA7` also drives the active-low blue LED |
+| `NRST` | `RST` / `RTS` / `GP2` | On `hanshow-rp2040-programmer`, `GP2` pulls `RST` low only while both `DTR` and `RTS` are asserted |
+| `VCC` | `3V3` | Power target at 3.3 V with batteries removed |
+| `GND` | `GND` | Common ground reference |
 
 <img width="2664" height="1968" alt="case-back" src="https://github.com/user-attachments/assets/c05b6211-fc1f-4db8-b6c6-6478ca8421ae" />
 
-### Method 1: Bidirectional SWire Flashing via `TLSR825xComFlasher.py` (Recommended)
+### Flashing via `TLSR825xComFlasher.py` (`Stellar-XL-3N@ E31PA`)
 
 Clone [pvvx/TlsrComSwireWriter](https://github.com/pvvx/TlsrComSwireWriter) and check your serial device path (for example `/dev/ttyACM4` or `COMx`). First read and verify two identical backups of the stock 512 KB flash:
 
@@ -69,17 +69,15 @@ python3 TLSR825xComFlasher.py -p /dev/ttyACM4 -b 921600 -t 5000 rf 0 0x80000 bac
 sha256sum backup1.bin backup2.bin
 ```
 
-If automatic `RTS -> RST` reset does not wake the tag from deep sleep (`Chip sleep? -> Use reset chip (RTS-RST): see option --tact`), start the command with `-t 5000` and briefly short `RST` to `GND`, then release it during `Activate (5000 ms)...`. Do not pass `-r` between consecutive `rf` and `wf` commands: the CPU stays halted after the first successful activation, so subsequent flashing and verification commands run immediately without resetting again.
+If automatic `RTS -> RST` reset does not wake the tag from deep sleep (`Chip sleep? -> Use reset chip`), briefly short `RST` to `GND` and release it during `Activate (5000 ms)...`. Do not pass `-r` between consecutive commands so the CPU stays halted.
 
-Download the matching binary from the GitHub Releases page (`Zbee420-XL3N-<version>.bin` for Stellar-XL-3N@ or `ZBee420RN-<version>.bin` for Stellar Pro 420R-N).
-
-For **Stellar-XL-3N@ (`E31PA`)**, flash starting at `0x00000` using `wf` (write with sector erase):
+Download `Zbee420-XL3N-<version>.bin` from the GitHub Releases page and flash it starting at `0x00000` using `wf` (write with sector erase):
 
 ```bash
 python3 TLSR825xComFlasher.py -p /dev/ttyACM4 -b 921600 -t 5000 wf 0 Zbee420-XL3N-v0.1.1.bin
 ```
 
-Verify that flash write protection was unlocked and the image was written cleanly by reading back the first 4 KB:
+Verify that the image was written cleanly by reading back the first 4 KB:
 
 ```bash
 python3 TLSR825xComFlasher.py -p /dev/ttyACM4 -b 921600 -t 5000 rf 0 0x1000 check.bin
@@ -89,9 +87,17 @@ sha256sum check.bin
 
 Both SHA-256 hashes must match. Disconnect `SWS` (`PA7`), remove programmer power, and insert batteries. On cold boot, the display refreshes within ~20 seconds and shows `ZBee420` and `Waiting...`.
 
-### Method 2: Browser WebSerial Flasher
+### Flashing via `tools/flash_zbee.py` (`Stellar Pro 420R-N D5LW`)
 
-You can also flash `Zbee420-XL3N-<version>.bin` or `ZBee420RN-<version>.bin` from Chrome or Edge using `ATC_BLE_OEPL_Image_Upload.html` at `921600` baud (`Write Firmware` only, never `Erase All`). Because unidirectional WebSerial flashers do not verify writes, if the tag fails to boot the new firmware due to sleep timing or Status Register 2 (`CMP`) write protection, clear the flash lock and boot slots using a Raspberry Pi Pico (MicroPython) following [`docs/RECOVERY.md`](docs/RECOVERY.md), power-cycle `VCC`, and flash again.
+On **Stellar Pro 420R-N (`D5LW`)** over the RP2040-Zero SWire PIO bridge (`hanshow-rp2040-programmer`), upstream `TLSR825xComFlasher.py` fails during writes with `Timeout! Flash status 0xff!` due to MSPI auto-read polling and `DTR+RTS` reset rules. Use the included `tools/flash_zbee.py` script instead (it also works on `E31PA`):
+
+```bash
+sudo ~/hanshow-rp2040-programmer/.venv/bin/python tools/flash_zbee.py \
+  --programmer-dir ~/hanshow-rp2040-programmer \
+  -p /dev/ttyACM4 ZBee420RN-v0.1.1.bin
+```
+
+The script automatically asserts `DTR+RTS` to trigger `GP2` reset, wakes the SPI flash (`0xAB`), clears 2-byte `SR1`/`SR2` protection, writes sector `0` last, and verifies full readback SHA-256. Disconnect `SWS` (`PA7`) and power-cycle the tag when finished. If a tag is ever stuck with locked flash protection and refuses SWire activation, follow [`docs/RECOVERY.md`](docs/RECOVERY.md) with a Raspberry Pi Pico running MicroPython.
 
 ### Future Updates via Zigbee OTA
 
@@ -116,4 +122,4 @@ Example payload published to `zigbee2mqtt/<friendly_name>/set`:
 }
 ```
 
-Hardware specifications, pinout, and display controller protocol details are documented in [`docs/HARDWARE.md`](docs/HARDWARE.md).
+Hardware specifications, pinout, and display controller protocol details are documented in [`docs/HARDWARE.md`](docs/HARDWARE.md), and low-level flashing details for `D5LW` are documented in [`docs/FLASHING.md`](docs/FLASHING.md).
