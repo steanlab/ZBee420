@@ -105,4 +105,4 @@ print("Unlock and wipe done!")
 
 ## Next Steps
 
-Power-cycle `VCC` on the tag after running the script. With all three boot slots erased, the MCU stays awake in the ROM bootloader with `SWS` active and flash unlocked. Connect your `TlsrComSwireWriter` programmer (`wf 0`) or USB-UART adapter (`921600` baud, Write Firmware only, do not run Erase All) and flash `ZBee420-<version>.bin`.
+Power-cycle `VCC` on the tag after running the script. With all three boot slots erased, the MCU stays awake in the ROM bootloader with `SWS` active and flash unlocked. Connect your `TlsrComSwireWriter` programmer (`wf 0`) or USB-UART adapter (`921600` baud, Write Firmware only, do not run Erase All) and flash `Zbee420-XL3N-<version>.bin` or `ZBee420RN-<version>.bin`.
