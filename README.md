@@ -53,7 +53,7 @@ Connect a bidirectional SWire/UART programmer (such as a Raspberry Pi Pico runni
 | Tag Pad | `TlsrComSwireWriter` / Pico | USB-UART Adapter | Notes |
 |---|---|---|---|
 | `SWS` (`PA7`) | `SWS` / `GP0` | `TXD` | Disconnect `SWS` before booting or use a 470 to 1000 Ohm series resistor because `PA7` also drives the active-low blue LED |
-| `NRST` | `NRST` / `RTS` / `GP3` | `DTR` | Hardware reset line used to enter ROM bootloader |
+| `NRST` | `NRST` / `RTS` / `GP3` | `RTS` (`TLSR825xComFlasher`) / `DTR` (WebSerial) | Hardware reset line used to wake from deep sleep and enter ROM bootloader |
 | `VCC` | `3V3` | `3.3V` | Power target at 3.3 V with batteries removed |
 | `GND` | `GND` | `GND` | Common ground reference |
 
@@ -69,7 +69,7 @@ python3 TLSR825xComFlasher.py -p /dev/ttyACM4 -b 921600 -t 5000 rf 0 0x80000 bac
 sha256sum backup1.bin backup2.bin
 ```
 
-If automatic `RTS -> RST` reset does not wake the stock firmware from deep sleep (common on `Stellar Pro 420R-N`), briefly short `RST` to `GND` and release it right as `Activate (5000 ms)...` starts.
+If automatic `RTS -> RST` reset does not wake the tag from deep sleep (`Chip sleep? -> Use reset chip (RTS-RST): see option --tact`), start the command with `-t 5000` and briefly short `RST` to `GND`, then release it during `Activate (5000 ms)...`. Do not pass `-r` between consecutive `rf` and `wf` commands: the CPU stays halted after the first successful activation, so subsequent flashing and verification commands run immediately without resetting again.
 
 Download the matching binary from the GitHub Releases page (`Zbee420-XL3N-<version>.bin` for Stellar-XL-3N@ or `ZBee420RN-<version>.bin` for Stellar Pro 420R-N) and flash it starting at `0x00000` using `wf` (write with sector erase):
 
