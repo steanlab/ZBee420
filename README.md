@@ -71,7 +71,9 @@ sha256sum backup1.bin backup2.bin
 
 If automatic `RTS -> RST` reset does not wake the tag from deep sleep (`Chip sleep? -> Use reset chip (RTS-RST): see option --tact`), start the command with `-t 5000` and briefly short `RST` to `GND`, then release it during `Activate (5000 ms)...`. Do not pass `-r` between consecutive `rf` and `wf` commands: the CPU stays halted after the first successful activation, so subsequent flashing and verification commands run immediately without resetting again.
 
-Download the matching binary from the GitHub Releases page (`Zbee420-XL3N-<version>.bin` for Stellar-XL-3N@ or `ZBee420RN-<version>.bin` for Stellar Pro 420R-N) and flash it starting at `0x00000` using `wf` (write with sector erase):
+Download the matching binary from the GitHub Releases page (`Zbee420-XL3N-<version>.bin` for Stellar-XL-3N@ or `ZBee420RN-<version>.bin` for Stellar Pro 420R-N).
+
+For **Stellar-XL-3N@ (`E31PA`)**, flash starting at `0x00000` using `wf` (write with sector erase):
 
 ```bash
 python3 TLSR825xComFlasher.py -p /dev/ttyACM4 -b 921600 -t 5000 wf 0 Zbee420-XL3N-v0.1.1.bin
