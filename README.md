@@ -1,22 +1,29 @@
 # ZBee420
 
-Custom **Zigbee 3.0 End Device** firmware for the **Hanshow Stellar-XL-3N@ E31PA** 4.2-inch 400x300 black/white/red (BWR) electronic shelf label, built on [pvvx/ZigbeeTLc](https://github.com/pvvx/ZigbeeTLc) and derived from [steanlab/ZBee154](https://github.com/steanlab/ZBee154).
+Custom **Zigbee 3.0 End Device** firmware for **Hanshow Stellar-XL-3N@ E31PA** (`Zbee420-XL3N`) and **Hanshow Stellar Pro 420R-N (D5LW)** (`ZBee420RN`) 4.2-inch 400x300 black/white/red (BWR) electronic shelf labels, built on [pvvx/ZigbeeTLc](https://github.com/pvvx/ZigbeeTLc) and derived from [steanlab/ZBee154](https://github.com/steanlab/ZBee154).
 
 The firmware exposes full display control over standard Zigbee clusters and custom cluster `0xFC00` with ready-to-use integrations for Zigbee2MQTT, Home Assistant ZHA, and OTA updates.
 
-## What Makes the 4.2-inch Stellar-XL-3N@ Unique
+## Supported 4.2-inch Variants
 
-Compared to compact 1.54-inch, 2.13-inch, and 2.9-inch shelf tags, the Stellar-XL-3N@ E31PA offers a distinct combination of display ergonomics and dual physical inputs that turn a passive price tag into an interactive room terminal.
+| Firmware File | Tag Model | Display Controller | Special Hardware | OTA `IMAGE_TYPE` |
+|---|---|---|---|---|
+| `Zbee420-XL3N` | Hanshow Stellar-XL-3N@ E31PA | UC8176 / IL0398 (OTP) | Built-in reed switch (`PC5`), dedicated `LED_RED` (`PD2`) | `0x8420` |
+| `ZBee420RN` | Hanshow Stellar Pro 420R-N (D5LW) | SSD1683 (OTP) | External SPI NOR flash (`PD6`), `PB4` shared between `EPD_CS` and `LED_RED` | `0x8421` |
 
-| Feature | Compact ESL Tags (1.54" / 2.13") | Hanshow Stellar-XL-3N@ E31PA (4.2") | Practical Advantage |
+## What Makes These 4.2-inch Tags Unique
+
+Compared to compact 1.54-inch, 2.13-inch, and 2.9-inch shelf tags, the 4.2-inch Stellar family offers a distinct combination of display ergonomics and hardware inputs that turn a passive price tag into an interactive room terminal.
+
+| Feature | Compact ESL Tags (1.54" / 2.13") | 4.2-inch Stellar Tags (`Zbee420-XL3N` / `ZBee420RN`) | Practical Advantage |
 |---|---|---|---|
 | Display Area and Density | 200x200 (~7.6 cm2, 184 DPI) | 400x300 (~53.9 cm2, 120 DPI) | 7.1x larger viewing area, clearly legible from 3 to 5 meters across a room |
 | Aspect Ratio | 1:1 square or narrow strip | 4:3 landscape or 3:4 portrait | Accommodates key-value tables, dual-column footers, wide charts, and side-by-side QR cards |
-| Physical Inputs | NFC tap only | ST25DV NFC IC plus built-in Reed Switch (`PC5`) | Responds both to smartphone NFC taps and to any nearby magnet without touching a phone |
+| Physical Inputs | NFC tap only | ST25DV NFC IC (plus built-in Reed Switch `PC5` on `XL3N`) | Responds to smartphone NFC taps, and on `XL3N` also to any nearby magnet without touching a phone |
 | NFC Subsystem | Legacy 13.56 MHz tag IC | STMicroelectronics ST25DV with `LPD` power gating | Reliable RF field interrupt (`PC4`) with minimal standby current |
-| Power and Battery | Single CR2450 | High-capacity battery stage (`PB0` ADC) | Supports frequent 4.2-inch BWR refreshes alongside continuous NFC and reed monitoring |
+| Power and Battery | Single CR2450 | High-capacity battery stage (`PB0` ADC) | Supports frequent 4.2-inch BWR refreshes alongside continuous NFC and sensor monitoring |
 
-### Possibilities Enabled by the Built-in Reed Switch (`PC5`)
+### Possibilities Enabled by the Built-in Reed Switch (`PC5` on Stellar-XL-3N@)
 
 Most electronic shelf labels lack mechanical switches and can only wake up via radio polling or an NFC smartphone tap. The Stellar-XL-3N@ includes a magnetic reed switch wired directly to `PC5` with hardware deep-sleep GPIO wakeup, unlocking multiple standalone smart-home workflows.
 
@@ -37,7 +44,7 @@ On the Zigbee network, the device behaves as a sleepy Zigbee 3.0 End Device with
 
 ## Complete Flashing Guide
 
-Always remove the batteries before connecting a programmer and back up the full 512 KB stock flash before writing new firmware. Never run a full chip erase (`Erase All` / `ea`), as factory MAC and calibration data are stored in upper flash sectors `0x5E000..0x7FFFF`.
+Always remove the batteries before connecting a programmer and back up the full 512 KB stock flash before writing new firmware. Never run a full chip erase (`Erase All` / `ea`), as factory MAC and calibration data are stored in upper flash sectors `0x5E000..0x7FFFF` (and config sector `0x0C000..0x0C28F` on `420RN` is overwritten only if you replace the firmware image).
 
 ### Wiring
 
@@ -52,7 +59,6 @@ Connect a bidirectional SWire/UART programmer (such as a Raspberry Pi Pico runni
 
 <img width="2664" height="1968" alt="case-back" src="https://github.com/user-attachments/assets/c05b6211-fc1f-4db8-b6c6-6478ca8421ae" />
 
-
 ### Method 1: Bidirectional SWire Flashing via `TLSR825xComFlasher.py` (Recommended)
 
 Clone [pvvx/TlsrComSwireWriter](https://github.com/pvvx/TlsrComSwireWriter) and check your serial device path (for example `/dev/ttyACM4` or `COMx`). First read and verify two identical backups of the stock 512 KB flash:
@@ -63,17 +69,19 @@ python3 TLSR825xComFlasher.py -p /dev/ttyACM4 -b 921600 -t 5000 rf 0 0x80000 bac
 sha256sum backup1.bin backup2.bin
 ```
 
-Download `ZBee420-<version>.bin` from the GitHub Releases page and flash it starting at `0x00000` using `wf` (write with sector erase):
+If automatic `RTS -> RST` reset does not wake the stock firmware from deep sleep (common on `Stellar Pro 420R-N`), briefly short `RST` to `GND` and release it right as `Activate (5000 ms)...` starts.
+
+Download the matching binary from the GitHub Releases page (`Zbee420-XL3N-<version>.bin` for Stellar-XL-3N@ or `ZBee420RN-<version>.bin` for Stellar Pro 420R-N) and flash it starting at `0x00000` using `wf` (write with sector erase):
 
 ```bash
-python3 TLSR825xComFlasher.py -p /dev/ttyACM4 -b 921600 -t 5000 wf 0 ZBee420-v0.1.0.bin
+python3 TLSR825xComFlasher.py -p /dev/ttyACM4 -b 921600 -t 5000 wf 0 Zbee420-XL3N-v0.1.1.bin
 ```
 
 Verify that flash write protection was unlocked and the image was written cleanly by reading back the first 4 KB:
 
 ```bash
 python3 TLSR825xComFlasher.py -p /dev/ttyACM4 -b 921600 -t 5000 rf 0 0x1000 check.bin
-head -c 4096 ZBee420-v0.1.0.bin | sha256sum
+head -c 4096 Zbee420-XL3N-v0.1.1.bin | sha256sum
 sha256sum check.bin
 ```
 
@@ -81,15 +89,15 @@ Both SHA-256 hashes must match. Disconnect `SWS` (`PA7`), remove programmer powe
 
 ### Method 2: Browser WebSerial Flasher
 
-You can also flash `ZBee420-<version>.bin` from Chrome or Edge using `ATC_BLE_OEPL_Image_Upload.html` at `921600` baud (`Write Firmware` only, never `Erase All`). Because unidirectional WebSerial flashers do not verify writes, if the tag fails to boot the new firmware due to sleep timing or Status Register 2 (`CMP`) write protection, clear the flash lock and boot slots using a Raspberry Pi Pico (MicroPython) following [`docs/RECOVERY.md`](docs/RECOVERY.md), power-cycle `VCC`, and flash again.
+You can also flash `Zbee420-XL3N-<version>.bin` or `ZBee420RN-<version>.bin` from Chrome or Edge using `ATC_BLE_OEPL_Image_Upload.html` at `921600` baud (`Write Firmware` only, never `Erase All`). Because unidirectional WebSerial flashers do not verify writes, if the tag fails to boot the new firmware due to sleep timing or Status Register 2 (`CMP`) write protection, clear the flash lock and boot slots using a Raspberry Pi Pico (MicroPython) following [`docs/RECOVERY.md`](docs/RECOVERY.md), power-cycle `VCC`, and flash again.
 
 ### Future Updates via Zigbee OTA
 
-Once ZBee420 is flashed by wire, future firmware upgrades are delivered over Zigbee OTA using the `.zigbee` file from the GitHub Releases page.
+Once flashed by wire, future firmware upgrades are delivered over Zigbee OTA using the matching `.zigbee` file (`Zbee420-XL3N-<version>.zigbee` or `ZBee420RN-<version>.zigbee`) from the GitHub Releases page.
 
 ## Zigbee2MQTT and ZHA Setup
 
-Copy `z2m/zbee420.mjs` into your Zigbee2MQTT `external_converters` directory, enable `advanced.enable_external_js: true` in `configuration.yaml`, and restart Zigbee2MQTT. Pair the tag or wake it with an NFC tap or magnet swipe. For Home Assistant ZHA, install `zha/quirk_zbee420.py` as a custom quirk.
+Copy `z2m/zbee420.mjs` into your Zigbee2MQTT `external_converters` directory, enable `advanced.enable_external_js: true` in `configuration.yaml`, and restart Zigbee2MQTT. Pair the tag or wake it with an NFC tap (or magnet swipe on `XL3N`). For Home Assistant ZHA, install `zha/quirk_zbee420.py` as a custom quirk.
 
 Example payload published to `zigbee2mqtt/<friendly_name>/set`:
 
