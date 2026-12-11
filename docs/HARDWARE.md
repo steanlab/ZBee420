@@ -1,4 +1,4 @@
-# Hardware Specification: 4.2-inch Hanshow Tags (ZBee420 / ZBee420R)
+# Hardware Specification: 4.2-inch Hanshow Tags (Zbee420-XL3N / ZBee420RN)
 
 This document describes the hardware architecture, memory layout, pin assignments, and display controller protocols for the two supported 4.2-inch 400x300 BWR Hanshow ESL variants.
 
