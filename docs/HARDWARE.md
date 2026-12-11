@@ -49,3 +49,14 @@ The SSD1683 panel uses `0x12` (SW Reset), `0x01` (`0x2B`, `0x01`, `0x00`), `0x11
 ## 5. NFC Subsystem (ST25DV)
 
 On both boards, the ST25DV dynamic NFC tag is accessed over 400 kHz I2C using address `0xAE` for system registers and `0xA6` for user memory and dynamic status. At boot, ZBee420 presents the default 8-byte zero password to `0x0900` on `0xAE`, sets `IT_TIME` (`0x0001`) to `0x03`, and configures `GPO` (`0x0000`) to `0x92` (`GPO_EN | RF_FIELD_CHANGE | RF_ACTIVITY`). When `NFC_IRQ` (`PC4`) pulls low, the firmware reads `0x2005` on `0xA6` to clear the interrupt latch and trigger an outgoing Zigbee `On/Off` `Toggle` event.
+
+## 6. Low-Level Implementation Notes for Custom Firmware
+
+Developers writing standalone firmware from scratch should account for four hardware behaviors verified on the `E31PA` and `D5LW` PCBs.
+
+| Topic | Hardware Detail | Required Firmware Handling |
+|---|---|---|
+| External SPI NOR Flash (`D5LW`) | Connected on `PA2` (`MISO`), `PA3` (`MOSI`), `PA4` (`CLK`), and `PD6` (`CS`) | Send SPI command `0xB9` (Deep Power-Down) or drive `PD6` high (`1`) with a `10 KOhm` pullup at boot and during sleep to prevent standby current draw |
+| Battery Divider and Aux Pins (`D5LW`) | `PA6` gates a resistor divider sensed on `PB3`, while `PA5` and `PB2` are wired as auxiliary EPD board pins | Keep `PA6` configured as a high-impedance `INPUT` outside measurements so the divider does not drain the battery. Leave `PA5` (100 KOhm pulldown) and `PB2` (10 KOhm pullup in idle) undisturbed |
+| `SSD1683` Reset, Orientation, and Temp Read (`D5LW`) | Glass `PL0420R3S683004-V01` ignores `Y` direction bits in `0x11` and `0x45` | Pulse `PD4` high 20 ms, low 200 ms, then high 200 ms before waiting for `PA1 == 0`. Stream rows in software reverse order (`299` down to `0`) for upright 0-degree landscape output while keeping `X` forward (`0x44 = 0x00, 0x31`). On `0x1B` temperature reads, switch `PB6` to input and sample before the rising edge of `PB5` |
+| Shared `PB4` and `PA7` LED Pins | All RGB LED channels are active low (common anode). `PB4` is shared with `EPD_CS` on `D5LW`, and `PA7` is shared with `SWS` on both boards | After powering off the panel on `D5LW`, drive `PB4` high (`1`) so `LED_RED` turns off cleanly. Always return `PA7` to `AS_SWIRE` with a `1 MOhm` pullup when `LED_BLUE` is off so wired SWire debugging remains available |
