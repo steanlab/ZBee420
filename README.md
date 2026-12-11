@@ -58,6 +58,8 @@ Connect a bidirectional SWire/UART programmer (such as a Raspberry Pi Pico / RP2
 | `GND` | `GND` | Common ground reference |
 
 <img width="2664" height="1968" alt="case-back" src="https://github.com/user-attachments/assets/c05b6211-fc1f-4db8-b6c6-6478ca8421ae" />
+<img width="2664" height="2160" alt="Untitled-2" src="https://github.com/user-attachments/assets/30bb2b38-893d-4428-878b-d443ebb2a2e0" />
+
 
 ### Flashing via `TLSR825xComFlasher.py` (`Stellar-XL-3N@ E31PA`)
 
