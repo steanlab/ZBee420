@@ -56,6 +56,11 @@ Part of the unified **ZBee** open-source Zigbee 3.0 firmware series for surplus 
 
 > **CRITICAL:** Flashing procedures differ between **`Stellar-XL-3N@` (`E31PA`, USB-UART)** and **`Stellar Pro 420R-N` (`D5LW`, RP2040 SWire)**. Do not mix tools or binaries across PCB revisions.
 
+<p align="center">
+  <img src="docs/images/xl3n-wiring.jpg" alt="Hanshow Stellar-XL-3N@ (E31PA) wiring" width="420">
+  <img src="docs/images/420rn-wiring.jpg" alt="Hanshow Stellar Pro 420R-N (D5LW) wiring" width="420">
+</p>
+
 1. **Read [`docs/FLASHING.md`](docs/FLASHING.md)** to identify your tag PCB (`E31PA` vs `D5LW`) and follow the matching wiring diagram.
 2. **Back up the full `512 KB` stock flash** before writing anything (`0x40000–0x7FFFF` is preserved by `tools/flash_zbee.py` and contains upper calibration, OTA, and factory data).
 3. **Flash** the matching binary from [Releases](https://github.com/steanlab/ZBee420/releases):
