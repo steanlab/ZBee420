@@ -14,7 +14,7 @@ The `4.2"` Hanshow Stellar tags use two distinct hardware layouts. **Identify yo
 ### Option A: Hanshow Stellar-XL-3N@ (`E31PA`) via USB-UART
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/a0db23f2-f254-4f10-b139-227a929e745c" alt="Hanshow Stellar 4.2&quot; case back view" width="460">
+  <img src="images/xl3n-wiring.jpg" alt="Hanshow Stellar-XL-3N@ (E31PA) wiring" width="520">
 </p>
 
 #### 1. Wiring (`USB-UART` Adapter)
@@ -28,10 +28,6 @@ Connect a `3.3 V` USB-to-UART adapter (`CP2102`, `CH340`, or `FT232RL`) to the e
 | `TX` | `RX` | Crossed UART lines |
 | `RX` | `TX` | — |
 | `RTS` *(or manual wire)* | `RESET` (`GND` pulse) | Needed for SWS activation (`500 ms` hold) |
-
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/e5c0a8d7-b5b3-404c-ab35-cf7023c637e2" alt="Hanshow Stellar-XL-3N@ E31PA PCB wiring and test pads" width="460">
-</p>
 
 #### 2. Back Up Stock Flash (`512 KB`)
 
@@ -56,6 +52,10 @@ Power-cycle or reset the tag after flashing finishes.
 ---
 
 ### Option B: Hanshow Stellar Pro 420R-N (`D5LW`) via RP2040 SWire
+
+<p align="center">
+  <img src="images/420rn-wiring.jpg" alt="Hanshow Stellar Pro 420R-N (D5LW) wiring" width="520">
+</p>
 
 The `D5LW` revision fails with `Timeout! Flash status 0xff!` in upstream `TLSR825xComFlasher.py` and **must** be flashed using the RP2040-Zero SWire PIO bridge (`hanshow-rp2040-programmer` **v1.6**) and [`tools/flash_zbee.py`](../tools/flash_zbee.py).
 
