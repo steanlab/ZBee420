@@ -68,9 +68,15 @@ def main():
     ap.add_argument("-b", "--baud", type=int, default=921600)
     ap.add_argument("-t", "--tact", type=int, default=5000, help="SWire activation window in ms")
     ap.add_argument("--programmer-dir", type=Path, default=None, help="Path to hanshow-rp2040-programmer checkout")
+    ap.add_argument("--dump", type=Path, default=None, help="Dump full flash to file before any writes")
+    ap.add_argument("--erase-mac", action="store_true", help="Erase 4 KB MAC sector at 0x76000")
+    ap.add_argument("--erase-nv", action="store_true", help="Erase Zigbee NV sectors 0x34000..0x3FFFF and 0x7A000..0x7FFFF")
     ap.add_argument("--run", action="store_true", help="Reset CPU after verified write")
-    ap.add_argument("firmware", type=Path, help="Path to Zbee420-XL3N.bin or ZBee420RN.bin")
+    ap.add_argument("firmware", type=Path, nargs="?", default=None, help="Path to Zbee420-XL3N.bin or ZBee420RN.bin")
     args = ap.parse_args()
+
+    if args.firmware is None and args.dump is None and not args.erase_mac and not args.erase_nv:
+        ap.error("Specify firmware path or --dump / --erase-mac / --erase-nv")
 
     prog_dir = resolve_programmer_dir(args.programmer_dir)
     sys.path.insert(0, str(prog_dir))
@@ -80,6 +86,10 @@ def main():
     from flash_backend import Flash, PAGE, SECTOR
 
     class ZBeeFlash(Flash):
+        def __init__(self, *a, **kw):
+            super().__init__(*a, **kw)
+            self.extra_erase_sectors = set()
+
         def spi(self, command, count=0):
             command = bytes(command)
             opcode = command[0]
@@ -94,7 +104,8 @@ def main():
                     addr = int.from_bytes(command[1:4], "big")
                     size = SECTOR if opcode == 0x20 else (len(command) - 4)
                     if addr + size > MAX_FW_BYTES:
-                        raise ValueError(f"Write at 0x{addr:06x} exceeds 256 KB firmware limit")
+                        if not (opcode == 0x20 and addr in self.extra_erase_sectors):
+                            raise ValueError(f"Write at 0x{addr:06x} exceeds 256 KB firmware limit")
             try:
                 self.checked(0xb3, [0x80])
                 self.checked(0x0d, [0])
@@ -108,8 +119,7 @@ def main():
                     self.checked(0x0d, [1])
                 finally:
                     self.checked(0xb3, [0])
-
-        def unlock_any(self):
+                    def unlock_any(self):
             self.spi([0xab])
             time.sleep(0.005)
             st = self.status()
@@ -126,6 +136,17 @@ def main():
                 raise RuntimeError(f"Unlock failed: status=0x{after:04x}")
             self.unlocked = True
             return st, after
+
+        def erase_sector_ff(self, offset):
+            live = self.read_sector(offset)
+            if live == b"\xff" * SECTOR:
+                return False
+            self.spi([6])
+            self.spi([0x20, offset >> 16, (offset >> 8) & 0xff, offset & 0xff])
+            self.ready()
+            if self.read_sector(offset) != b"\xff" * SECTOR:
+                raise RuntimeError(f"Erase verify failed at 0x{offset:06x}")
+            return True
 
         def program_sector(self, offset, data):
             assert len(data) == SECTOR
@@ -147,12 +168,15 @@ def main():
                 raise RuntimeError(f"Verify mismatch at 0x{offset:06x}")
             return True
 
-    raw = args.firmware.read_bytes()
-    if len(raw) == 0 or len(raw) > MAX_FW_BYTES:
-        raise SystemExit(f"Invalid firmware size: {len(raw)} bytes (max {MAX_FW_BYTES})")
-
-    padded = raw + b"\xff" * ((SECTOR - len(raw) % SECTOR) % SECTOR)
-    n_sectors = len(padded) // SECTOR
+    raw = None
+    padded = b""
+    n_sectors = 0
+    if args.firmware is not None:
+        raw = args.firmware.read_bytes()
+        if len(raw) == 0 or len(raw) > MAX_FW_BYTES:
+            raise SystemExit(f"Invalid firmware size: {len(raw)} bytes (max {MAX_FW_BYTES})")
+        padded = raw + b"\xff" * ((SECTOR - len(raw) % SECTOR) % SECTOR)
+        n_sectors = len(padded) // SECTOR
 
     dev, sn = find_bridge(args.port)
     info = bench.bridge_status(dev)
@@ -179,25 +203,58 @@ def main():
 
         jedec = flash.spi([0x9f], 3)
         st_before, st_unlocked = flash.unlock_any()
-        print(f"JEDEC={jedec.hex()} status: 0x{st_before:04x} -> 0x{st_unlocked:04x}")
+        flash_bytes = (1 << jedec[2]) if (len(jedec) == 3 and 0x10 <= jedec[2] <= 0x18) else 0x80000
+        print(f"JEDEC={jedec.hex()} ({flash_bytes // 1024} KB) status: 0x{st_before:04x} -> 0x{st_unlocked:04x}")
 
-        order = list(range(1, n_sectors)) + [0]
-        written = 0
-        for idx, sec in enumerate(order, 1):
-            off = sec * SECTOR
-            chunk = padded[off : off + SECTOR]
-            changed = flash.program_sector(off, chunk)
-            if changed:
-                written += 1
-            print(f"[{idx}/{n_sectors}] 0x{off:05x} {'OK' if changed else 'same'}", flush=True)
+        mac76 = flash.read_sector(0x76000)[:8]
+        flag76 = "EMPTY" if mac76 == b"\xff" * 8 else ("MULTICAST_BAD" if (mac76[0] & 1) else "OK")
+        print(f"MAC@0x76000: {mac76.hex()} [{flag76}]")
+        if flash_bytes >= 0x100000:
+            macff = flash.read_sector(0xff000)[:8]
+            print(f"MAC@0xFF000: {macff.hex()}")
 
-        print("Verifying full written image...")
-        readback = bytearray()
-        for sec in range(n_sectors):
-            readback += flash.read_sector(sec * SECTOR)
-        if bytes(readback[:len(raw)]) != raw:
-            raise RuntimeError("Full image SHA-256 verification failed!")
-        print(f"Verified OK! SHA-256={hashlib.sha256(raw).hexdigest()} (sectors written: {written}/{n_sectors})")
+        if args.dump is not None:
+            print(f"Dumping {flash_bytes // 1024} KB to {args.dump}...")
+            dump_data = bytearray()
+            total_sec = flash_bytes // SECTOR
+            for sec in range(total_sec):
+                dump_data += flash.read_sector(sec * SECTOR)
+                if (sec + 1) % 32 == 0 or (sec + 1) == total_sec:
+                    print(f"Dump {sec + 1}/{total_sec} sectors", flush=True)
+            args.dump.write_bytes(bytes(dump_data))
+            print(f"Saved dump: {args.dump} ({len(dump_data)} bytes)")
+
+        if args.erase_mac:
+            flash.extra_erase_sectors.add(0x76000)
+            changed = flash.erase_sector_ff(0x76000)
+            print(f"MAC@0x76000 erase: {'OK' if changed else 'already empty'}")
+
+        if args.erase_nv:
+            for off in range(0x7a000, 0x80000, SECTOR):
+                flash.extra_erase_sectors.add(off)
+            nv34_start = max(0x34000, len(padded))
+            for off in list(range(nv34_start, 0x40000, SECTOR)) + list(range(0x7a000, 0x80000, SECTOR)):
+                changed = flash.erase_sector_ff(off)
+                print(f"NV 0x{off:05x} erase: {'OK' if changed else 'same'}", flush=True)
+
+        if raw is not None:
+            order = list(range(1, n_sectors)) + [0]
+            written = 0
+            for idx, sec in enumerate(order, 1):
+                off = sec * SECTOR
+                chunk = padded[off : off + SECTOR]
+                changed = flash.program_sector(off, chunk)
+                if changed:
+                    written += 1
+                print(f"[{idx}/{n_sectors}] 0x{off:05x} {'OK' if changed else 'same'}", flush=True)
+
+            print("Verifying full written image...")
+            readback = bytearray()
+            for sec in range(n_sectors):
+                readback += flash.read_sector(sec * SECTOR)
+            if bytes(readback[:len(raw)]) != raw:
+                raise RuntimeError("Full image SHA-256 verification failed!")
+            print(f"Verified OK! SHA-256={hashlib.sha256(raw).hexdigest()} (sectors written: {written}/{n_sectors})")
 
         if args.run:
             dev.ctrl_transfer(0x40, 0x12, 0, 0, b"", timeout=2000)
