@@ -117,13 +117,13 @@ def make_flash_class(Flash, PAGE, SECTOR, bench):
             return st, after
 
         def erase_sector_ff(self, offset):
-            live = self.read_sector(offset)
+            live = self.spi([3, offset >> 16, (offset >> 8) & 0xff, offset & 0xff], SECTOR)
             if live == b"\xff" * SECTOR:
                 return False
             self.spi([6])
             self.spi([0x20, offset >> 16, (offset >> 8) & 0xff, offset & 0xff])
             self.ready()
-            if self.read_sector(offset) != b"\xff" * SECTOR:
+            if self.spi([3, offset >> 16, (offset >> 8) & 0xff, offset & 0xff], SECTOR) != b"\xff" * SECTOR:
                 raise RuntimeError(f"Erase verify failed at 0x{offset:06x}")
             return True
 
@@ -157,7 +157,7 @@ def main():
     ap.add_argument("-t", "--tact", type=int, default=5000, help="SWire activation window in ms")
     ap.add_argument("--programmer-dir", type=Path, default=None, help="Path to hanshow-rp2040-programmer checkout")
     ap.add_argument("--dump", type=Path, default=None, help="Dump full flash to file before any writes")
-    ap.add_argument("--erase-mac", action="store_true", help="Erase 4 KB MAC sector at 0x76000")
+    ap.add_argument("--erase-mac", action="store_true", help="Erase 4 KB MAC sector (0x76000 and 0xFF000 on 1 MB flash)")
     ap.add_argument("--erase-nv", action="store_true", help="Erase Zigbee NV sectors 0x34000..0x3FFFF and 0x7A000..0x7FFFF")
     ap.add_argument("--run", action="store_true", help="Reset CPU after verified write")
     ap.add_argument("firmware", type=Path, nargs="?", default=None, help="Path to Zbee420-XL3N.bin or ZBee420RN.bin")
@@ -225,7 +225,8 @@ def main():
         print(f"MAC@0x76000: {mac76.hex()} [{flag76}]")
         if flash_bytes >= 0x100000:
             macff = flash.spi([3, 0x0f, 0xf0, 0x00], 8)
-            print(f"MAC@0xFF000: {macff.hex()}")
+            flagff = "EMPTY" if macff == b"\xff" * 8 else ("MULTICAST_BAD" if (macff[0] & 1) else "OK")
+            print(f"MAC@0xFF000: {macff.hex()} [{flagff}]")
 
         if args.dump is not None:
             print(f"Dumping {flash_bytes // 1024} KB to {args.dump}...")
@@ -240,9 +241,11 @@ def main():
             print(f"Saved dump: {args.dump} ({len(dump_data)} bytes)")
 
         if args.erase_mac:
-            flash.extra_erase_sectors.add(0x76000)
-            changed = flash.erase_sector_ff(0x76000)
-            print(f"MAC@0x76000 erase: {'OK' if changed else 'already empty'}")
+            mac_sectors = [0x76000] + ([0xff000] if flash_bytes >= 0x100000 else [])
+            for off in mac_sectors:
+                flash.extra_erase_sectors.add(off)
+                changed = flash.erase_sector_ff(off)
+                print(f"MAC@0x{off:05X} erase: {'OK' if changed else 'already empty'}")
 
         if args.erase_nv:
             for off in range(0x7a000, 0x80000, SECTOR):
