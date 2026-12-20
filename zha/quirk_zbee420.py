@@ -1,15 +1,28 @@
-"""ZHA quirk for ZBee420 (Hanshow Stellar-XL-3N@ E31PA 4.2" BWR e-paper tag)."""
+"""ZHA quirk for ZBee420 (Hanshow 4.2" BWR e-paper tag)."""
 
+from typing import Final
 import zigpy.types as t
 from zigpy.zcl import foundation
-from zigpy.zcl.foundation import BaseAttributeDefs, ZCLAttributeDef
+from zigpy.zcl.foundation import BaseAttributeDefs, BaseCommandDefs, ZCLAttributeDef, ZCLCommandDef
 
 from zhaquirks.builder import QuirkBuilder
 from zhaquirks.clusters import CustomCluster
 
 
+class RawBytes(bytes):
+    """Raw bytes without length prefix for ZCL img_data chunks."""
+
+    def serialize(self) -> bytes:
+        return self
+
+    @classmethod
+    def deserialize(cls, data: bytes):
+        return cls(data), b""
+
+
 class ZBee420PanelAccent(t.enum8):
     Normal = 0x00
+    Yellow = 0x01
     Red = 0x02
 
 
@@ -27,6 +40,8 @@ class ZBee420PanelLayout(t.enum8):
     Alert = 0x02
     QR = 0x03
     Chart = 0x04
+    Custom = 0x05
+    Dashboard = 0x06
 
 
 class ZBee420PanelStatus(t.enum8):
@@ -35,6 +50,8 @@ class ZBee420PanelStatus(t.enum8):
     LowBatterySkip = 0x02
     BusyTimeout = 0x03
     QRError = 0x04
+    WaveformBad = 0x05
+    ImageError = 0x06
 
 
 class ZBee420PanelRotation(t.enum8):
@@ -49,31 +66,53 @@ class ZBee420PanelCluster(CustomCluster):
 
     cluster_id = 0xFC00
     name = "ZBee420 Panel"
-    ep_attribute = "zbee154_panel"
+    ep_attribute = "zbee_panel"
     manufacturer_id_override = foundation.ZCLHeader.NO_MANUFACTURER_ID
 
     class AttributeDefs(BaseAttributeDefs):
-        line1 = ZCLAttributeDef(id=0x0000, type=t.CharacterString, access="rw", is_manufacturer_specific=False)
-        line2 = ZCLAttributeDef(id=0x0001, type=t.CharacterString, access="rw", is_manufacturer_specific=False)
-        line3 = ZCLAttributeDef(id=0x0002, type=t.CharacterString, access="rw", is_manufacturer_specific=False)
-        line4 = ZCLAttributeDef(id=0x0003, type=t.CharacterString, access="rw", is_manufacturer_specific=False)
-        accent = ZCLAttributeDef(id=0x0004, type=ZBee420PanelAccent, access="rw", is_manufacturer_specific=False)
-        panel_timeouts = ZCLAttributeDef(id=0x0005, type=t.uint8_t, access="r", is_manufacturer_specific=False)
-        notify_led = ZCLAttributeDef(id=0x0006, type=ZBee420PanelLed, access="rw", is_manufacturer_specific=False)
-        panel_temp_raw = ZCLAttributeDef(id=0x0007, type=t.uint16_t, access="r", is_manufacturer_specific=False)
-        invert = ZCLAttributeDef(id=0x0008, type=t.Bool, access="rw", is_manufacturer_specific=False)
-        icon = ZCLAttributeDef(id=0x0009, type=t.uint16_t, access="rw", is_manufacturer_specific=False)
-        layout = ZCLAttributeDef(id=0x000A, type=ZBee420PanelLayout, access="rw", is_manufacturer_specific=False)
-        refresh_seq = ZCLAttributeDef(id=0x000B, type=t.uint16_t, access="r", is_manufacturer_specific=False)
-        panel_status = ZCLAttributeDef(id=0x000C, type=ZBee420PanelStatus, access="r", is_manufacturer_specific=False)
-        rotation = ZCLAttributeDef(id=0x000D, type=ZBee420PanelRotation, access="rw", is_manufacturer_specific=False)
+        line1: Final = ZCLAttributeDef(id=0x0000, type=t.CharacterString, access="rw", is_manufacturer_specific=False)
+        line2: Final = ZCLAttributeDef(id=0x0001, type=t.CharacterString, access="rw", is_manufacturer_specific=False)
+        line3: Final = ZCLAttributeDef(id=0x0002, type=t.CharacterString, access="rw", is_manufacturer_specific=False)
+        line4: Final = ZCLAttributeDef(id=0x0003, type=t.CharacterString, access="rw", is_manufacturer_specific=False)
+        accent: Final = ZCLAttributeDef(id=0x0004, type=t.uint8_t, access="rw", is_manufacturer_specific=False)
+        panel_timeouts: Final = ZCLAttributeDef(id=0x0005, type=t.uint8_t, access="r", is_manufacturer_specific=False)
+        notify_led: Final = ZCLAttributeDef(id=0x0006, type=t.uint8_t, access="rw", is_manufacturer_specific=False)
+        panel_temp_raw: Final = ZCLAttributeDef(id=0x0007, type=t.uint16_t, access="r", is_manufacturer_specific=False)
+        invert: Final = ZCLAttributeDef(id=0x0008, type=t.Bool, access="rw", is_manufacturer_specific=False)
+        icon: Final = ZCLAttributeDef(id=0x0009, type=t.uint16_t, access="rw", is_manufacturer_specific=False)
+        layout: Final = ZCLAttributeDef(id=0x000A, type=t.uint8_t, access="rw", is_manufacturer_specific=False)
+        refresh_seq: Final = ZCLAttributeDef(id=0x000B, type=t.uint16_t, access="r", is_manufacturer_specific=False)
+        panel_status: Final = ZCLAttributeDef(id=0x000C, type=t.uint8_t, access="r", is_manufacturer_specific=False)
+        rotation: Final = ZCLAttributeDef(id=0x000D, type=t.uint8_t, access="rw", is_manufacturer_specific=False)
+
+    class ServerCommandDefs(BaseCommandDefs):
+        img_begin: Final = ZCLCommandDef(
+            id=0x10,
+            schema={"total_len": t.uint32_t, "crc32": t.uint32_t, "format": t.uint8_t},
+            is_manufacturer_specific=False,
+        )
+        img_data: Final = ZCLCommandDef(
+            id=0x11,
+            schema={"offset": t.uint32_t, "data": RawBytes},
+            is_manufacturer_specific=False,
+        )
+        img_end: Final = ZCLCommandDef(
+            id=0x12,
+            schema={},
+            is_manufacturer_specific=False,
+        )
+        img_abort: Final = ZCLCommandDef(
+            id=0x13,
+            schema={},
+            is_manufacturer_specific=False,
+        )
 
 
 (
     QuirkBuilder("steanlab", "ZBee420")
     .replaces(ZBee420PanelCluster, endpoint_id=1)
     .enum("layout", ZBee420PanelLayout, cluster_id=ZBee420PanelCluster.cluster_id, endpoint_id=1, translation_key="layout", fallback_name="Layout")
-    .number("icon", cluster_id=ZBee420PanelCluster.cluster_id, endpoint_id=1, min_value=0, max_value=24, step=1, translation_key="icon", fallback_name="Icon ID")
+    .number("icon", cluster_id=ZBee420PanelCluster.cluster_id, endpoint_id=1, min_value=0, max_value=32, step=1, translation_key="icon", fallback_name="Icon ID")
     .enum("accent", ZBee420PanelAccent, cluster_id=ZBee420PanelCluster.cluster_id, endpoint_id=1, translation_key="accent", fallback_name="Accent")
     .enum("notify_led", ZBee420PanelLed, cluster_id=ZBee420PanelCluster.cluster_id, endpoint_id=1, translation_key="notify_led", fallback_name="Notify LED")
     .switch("invert", cluster_id=ZBee420PanelCluster.cluster_id, endpoint_id=1, translation_key="invert", fallback_name="Invert")
