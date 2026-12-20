@@ -224,7 +224,7 @@ def main():
             flag76 = "OK"
         print(f"MAC@0x76000: {mac76.hex()} [{flag76}]")
         if flash_bytes >= 0x100000:
-            macff = flash.read_sector(0xff000)[:8]
+            macff = flash.spi([3, 0x0f, 0xf0, 0x00], 8)
             print(f"MAC@0xFF000: {macff.hex()}")
 
         if args.dump is not None:
@@ -232,7 +232,8 @@ def main():
             dump_data = bytearray()
             total_sec = flash_bytes // SECTOR
             for sec in range(total_sec):
-                dump_data += flash.read_sector(sec * SECTOR)
+                off = sec * SECTOR
+                dump_data += flash.spi([3, off >> 16, (off >> 8) & 0xff, off & 0xff], SECTOR)
                 if (sec + 1) % 32 == 0 or (sec + 1) == total_sec:
                     print(f"Dump {sec + 1}/{total_sec} sectors", flush=True)
             args.dump.write_bytes(bytes(dump_data))
