@@ -62,29 +62,7 @@ def find_bridge(port_path):
     return devs[0], sn
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("-p", "--port", required=True, help="RP2040-Zero SWS serial port (if00)")
-    ap.add_argument("-b", "--baud", type=int, default=921600)
-    ap.add_argument("-t", "--tact", type=int, default=5000, help="SWire activation window in ms")
-    ap.add_argument("--programmer-dir", type=Path, default=None, help="Path to hanshow-rp2040-programmer checkout")
-    ap.add_argument("--dump", type=Path, default=None, help="Dump full flash to file before any writes")
-    ap.add_argument("--erase-mac", action="store_true", help="Erase 4 KB MAC sector at 0x76000")
-    ap.add_argument("--erase-nv", action="store_true", help="Erase Zigbee NV sectors 0x34000..0x3FFFF and 0x7A000..0x7FFFF")
-    ap.add_argument("--run", action="store_true", help="Reset CPU after verified write")
-    ap.add_argument("firmware", type=Path, nargs="?", default=None, help="Path to Zbee420-XL3N.bin or ZBee420RN.bin")
-    args = ap.parse_args()
-
-    if args.firmware is None and args.dump is None and not args.erase_mac and not args.erase_nv:
-        ap.error("Specify firmware path or --dump / --erase-mac / --erase-nv")
-
-    prog_dir = resolve_programmer_dir(args.programmer_dir)
-    sys.path.insert(0, str(prog_dir))
-    sys.path.insert(0, str(prog_dir / "tools/speed"))
-
-    import benchmark_readback as bench
-    from flash_backend import Flash, PAGE, SECTOR
-
+def make_flash_class(Flash, PAGE, SECTOR, bench):
     class ZBeeFlash(Flash):
         def __init__(self, *a, **kw):
             super().__init__(*a, **kw)
@@ -119,7 +97,8 @@ def main():
                     self.checked(0x0d, [1])
                 finally:
                     self.checked(0xb3, [0])
-                    def unlock_any(self):
+
+        def unlock_any(self):
             self.spi([0xab])
             time.sleep(0.005)
             st = self.status()
@@ -168,6 +147,34 @@ def main():
                 raise RuntimeError(f"Verify mismatch at 0x{offset:06x}")
             return True
 
+    return ZBeeFlash
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("-p", "--port", required=True, help="RP2040-Zero SWS serial port (if00)")
+    ap.add_argument("-b", "--baud", type=int, default=921600)
+    ap.add_argument("-t", "--tact", type=int, default=5000, help="SWire activation window in ms")
+    ap.add_argument("--programmer-dir", type=Path, default=None, help="Path to hanshow-rp2040-programmer checkout")
+    ap.add_argument("--dump", type=Path, default=None, help="Dump full flash to file before any writes")
+    ap.add_argument("--erase-mac", action="store_true", help="Erase 4 KB MAC sector at 0x76000")
+    ap.add_argument("--erase-nv", action="store_true", help="Erase Zigbee NV sectors 0x34000..0x3FFFF and 0x7A000..0x7FFFF")
+    ap.add_argument("--run", action="store_true", help="Reset CPU after verified write")
+    ap.add_argument("firmware", type=Path, nargs="?", default=None, help="Path to Zbee420-XL3N.bin or ZBee420RN.bin")
+    args = ap.parse_args()
+
+    if args.firmware is None and args.dump is None and not args.erase_mac and not args.erase_nv:
+        ap.error("Specify firmware path or --dump / --erase-mac / --erase-nv")
+
+    prog_dir = resolve_programmer_dir(args.programmer_dir)
+    sys.path.insert(0, str(prog_dir))
+    sys.path.insert(0, str(prog_dir / "tools/speed"))
+
+    import benchmark_readback as bench
+    from flash_backend import Flash, PAGE, SECTOR
+
+    ZBeeFlash = make_flash_class(Flash, PAGE, SECTOR, bench)
+
     raw = None
     padded = b""
     n_sectors = 0
@@ -207,7 +214,14 @@ def main():
         print(f"JEDEC={jedec.hex()} ({flash_bytes // 1024} KB) status: 0x{st_before:04x} -> 0x{st_unlocked:04x}")
 
         mac76 = flash.read_sector(0x76000)[:8]
-        flag76 = "EMPTY" if mac76 == b"\xff" * 8 else ("MULTICAST_BAD" if (mac76[0] & 1) else "OK")
+        if mac76 == b"\xff" * 8:
+            flag76 = "EMPTY"
+        elif mac76[0] & 1:
+            flag76 = "MULTICAST_BAD"
+        elif mac76[2:] == b"\xff" * 6:
+            flag76 = "SUSPECT_FF"
+        else:
+            flag76 = "OK"
         print(f"MAC@0x76000: {mac76.hex()} [{flag76}]")
         if flash_bytes >= 0x100000:
             macff = flash.read_sector(0xff000)[:8]
