@@ -12,7 +12,7 @@ Unidirectional browser-based UART-SWire flashers (such as `ATC_BLE_OEPL_Image_Up
 | SPI Flash Write Protection (`SR2` / `CMP`) | Internal SPI flash chips on `TLSR8359` modules can have upper block-protect or Status Register 2 (`CMP`) bits set. Standard 1-byte `WRSR` (`0x01 0x00`) unlock commands do not clear `SR2`, causing writes (`0x02`) and erases (`0x20` / `0x60`) to be silently ignored |
 | Multi-Address Boot Fallback (`0x00000` -> `0x20000` -> `0x40000`) | The `TLSR8359` Boot ROM scans sequentially for the `KNLT` magic header (`+0x08`) at `0x00000`, `0x20000`, and `0x40000`. Because `ZigbeeTLc` stores an OTA backup image at `0x40000`, erasing only `0x00000` causes the bootloader to fall back to `0x20000` or `0x40000` |
 
-Avoid full chip erase (`0x60` / `Erase All`) on Hanshow Stellar tags because factory calibration data and MAC addresses are stored in upper flash sectors (`0x5E000..0x7FFFF`).
+Avoid full chip erase (`0x60` / `Erase All`) on Hanshow Stellar tags because factory calibration data and MAC addresses are stored in upper flash sectors (`0x5E000..0x7FFFF` on `E31PA`, `0xFE000` / `0xFF000` on `D5LW`).
 
 ## Recovery Procedure (MicroPython on Raspberry Pi Pico)
 
@@ -105,4 +105,4 @@ print("Unlock and wipe done!")
 
 ## Next Steps
 
-Power-cycle `VCC` on the tag after running the script. With all three boot slots erased, the MCU stays awake in the ROM bootloader with `SWS` active and flash unlocked. Connect your `TlsrComSwireWriter` programmer (`wf 0`) or USB-UART adapter (`921600` baud, Write Firmware only, do not run Erase All) and flash `Zbee420-XL3N-<version>.bin` or `ZBee420RN-<version>.bin`.
+Power-cycle `VCC` on the tag after running the script. With all three boot slots erased, the MCU stays awake in the ROM bootloader with `SWS` active and flash unlocked. For `Stellar-XL-3N@` (`E31PA`), flash `Zbee420-XL3N-<version>.bin` via `TLSR825xComFlasher.py` (`wf 0`, clearing `0x76000` with `es 0x76000 0x1000` on first install, never `ea`). For `Stellar Pro 420R-N` (`D5LW`), flash `ZBee420RN-<version>.bin` via [`tools/flash_zbee.py`](../tools/flash_zbee.py) with `--erase-mac --erase-nv` on first install.
