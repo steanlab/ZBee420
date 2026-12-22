@@ -8,7 +8,7 @@
 [![Tag](https://img.shields.io/badge/Tag-Hanshow%204.2%22%20400x300%20BWR-orange.svg?style=flat-square)](#firmware-targets)
 [![SoC](https://img.shields.io/badge/SoC-Telink%20TLSR825x%20%2F%20TLSR8359-purple.svg?style=flat-square)](docs/HARDWARE.md)
 
-Standalone **Zigbee 3.0** custom firmware for surplus **Hanshow Stellar 4.2"** electronic shelf labels (`400×300`, 3-color Black/White/Red, based on the Telink `TLSR825x` / `TLSR8359` SoC family). Originally derived from [steanlab/ZBee154](https://github.com/steanlab/ZBee154) and adapted for large-format `4.2"` panels, hardware reed switches, and `2× CR2450` battery power.
+Standalone **Zigbee 3.0** custom firmware for surplus **Hanshow Stellar 4.2"** electronic shelf labels (`400×300`, 3-color Black/White/Red, based on the Telink `TLSR825x` / `TLSR8359` / `HS9118` SoC family). Originally derived from [steanlab/ZBee154](https://github.com/steanlab/ZBee154) and adapted for large-format `4.2"` panels, hardware reed switches, and dual `CR2450-2P3.0V` battery bays (`4× CR2450` total) with no enclosure teardown required for programming.
 
 > **Project pages:** [Releases & OTA](https://github.com/steanlab/ZBee420/releases) | [Flashing Guide](docs/FLASHING.md) | [Hardware Reference](docs/HARDWARE.md)
 
@@ -16,8 +16,8 @@ Standalone **Zigbee 3.0** custom firmware for surplus **Hanshow Stellar 4.2"** e
 
 | Metric | Compact ESL Tags (`1.54"`) | Medium ESL Tags (`2.13"`) | Hanshow Stellar `4.2"` (`ZBee420`) |
 | :--- | :--- | :--- | :--- |
-| **Display Area & Density** | `200×200` (~`7.6 cm²`, `184 DPI`) | `250×122` (~`11.8 cm²`, `130 DPI`) | `400×300` (~`53.9 cm²`, `119 DPI`) |
-| **Battery Capacity** | `1× CR2450` / `2× CR2430` | `2× CR2450` (`600+ mAh`) | `2× CR2450` (`600+ mAh`) |
+| **Display Area & Density** | `200×200` (~`7.6 cm²`, `184 DPI`) | `250×122` (~`11.8 cm²`, `130 DPI`) | `400×300` (~`53.9 cm²`, `~120 DPI`) |
+| **Battery Capacity** | `1× CR2450` / `2× CR2430` | `2× CR2450` (`600+ mAh`) | Dual `CR2450-2P3.0V` bays (`4× CR2450` total) |
 | **Ideal Use Case** | Single-metric tiles, door/window alerts | Compact room dashboards | Full-room dashboards, weather charts, QR panels |
 | **Unique Hardware** | RGB LED, NFC tap | RGB LED, NFC tap | **Hardware Reed Switch** (`XL3N`), NFC tap |
 
@@ -28,7 +28,8 @@ Part of the unified **ZBee** open-source Zigbee 3.0 firmware series for surplus 
 | Repository | Size | Resolution & Colors | SoC | Supported Tag Models | Protocol Engine |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[ZBee154](https://github.com/steanlab/ZBee154)** | 1.54" / 1.60" | `200×200` (BWRY / BWR) | `TLSR8359` | Nebular 154Q-N / Plus / Pro, Nebular 154R-N, Stellar Pro-154R-N, Polaris 160SQ-NP | `0xFC00` v1 (5 layouts, 24 icons) |
-| **[ZBee213](https://github.com/steanlab/ZBee213)** | 2.13" | `250×122` BWR / `212×104` BW | `TLSR8359` | Stellar Pro-213R-N, Stellar-M3N@ (`JD79656`/`SSD1680`/`UC`), Stellar-MFN@ | `0xFC00` v2 (7 layouts, `dashboard`, LZ4, 32 icons) |
+| **[ZBee213](https://github.com/steanlab/ZBee213)** | 2.13" / 2.30" | `250×122` BWR / `212×104` BW | `TLSR8359` | Stellar Pro-213R-N, Stellar-M3N@ (`JD79656`/`SSD1680`/`UC`), Stellar-MFN@, Polaris Pro 230SQ-N | `0xFC00` v2 (7 layouts, `dashboard`, LZ4, 32 icons) |
+| **[ZBee350](https://github.com/steanlab/ZBee350)** | 3.50" | `480×232` (BWRY) | `TLSR8258` / `TLSR8359` | Polaris Pro 350EQ-HN (`HSEL4Q_03_50M_46`) | `0xFC00` v2 (7 layouts, `dashboard`, LZ+XOR `custom_image`, 32 icons) |
 | **[ZBee420](https://github.com/steanlab/ZBee420)** *(this repo)* | 4.20" | `400×300` (BWR) | `TLSR825x` / `TLSR8359` | Stellar-XL-3N@ E31PA *(reed switch)*, Stellar Pro 420R-N D5LW | `0xFC00` v2 (7 layouts, `dashboard`, LZ+XOR `custom_image`, 32 icons) |
 | **[ZBee437](https://github.com/steanlab/ZBee437)** | 4.37" | `516×368` (BWRY) | `TLSR8258` | Nebular Pro 437Q-N | `0xFC00` v2 (7 layouts, `dashboard`, LZ4) |
 
@@ -38,35 +39,36 @@ Part of the unified **ZBee** open-source Zigbee 3.0 firmware series for surplus 
 
 | Firmware Target | OTA `IMAGE_TYPE` | Tag Model & PCB | Display Controller | Flashing Method & Key Hardware |
 | :--- | :--- | :--- | :--- | :--- |
-| `Zbee420-XL3N` | `0x8420` | **Stellar-XL-3N@** (`E31PA`) | `UC8176` / `IL0398` (`400×300` BWR) | **USB-UART** (`TLSR825xComFlasher.py`); 512 KB flash, **Reed Switch (`PC5`)**, Red LED (`PD2`), `ST25DV` NFC |
-| `ZBee420RN` | `0x8421` | **Stellar Pro 420R-N** (`D5LW`) | `SSD1683` (`400×300` BWR) | **RP2040 SWire** (`tools/flash_zbee.py`); 1 MB flash, external SPI NOR (`PD6`), shared `PB4`, `ST25DV` NFC |
+| `Zbee420-XL3N` | `0x8420` | **Stellar-XL-3N@** (`E31PA`, green `HSEL5104_2M_69_01`) | `UC8176` / `IL0398` (`400×300` BWR) | **USB-UART** (`TLSR825xComFlasher.py`), 512 KB flash (`TLSR8359`), **Reed Switch (`PC5`)**, Red LED (`PD2`), 10-pin `NT082C` NFC (`ST25DV` on some units) |
+| `ZBee420RN` | `0x8421` | **Stellar Pro 420R-N** (`D5LW`, black `HSEL5_04_20M_33`) | `SSD1683` (`400×300` BWR) | **RP2040 SWire** (`tools/flash_zbee.py`), 1 MB flash (`HS9118` single IC), shared `PB4` (`EPD_CS` / `LED_RED`), optional `PD6` NOR and NFC support |
 
 ## Key Capabilities
 
-* **Direct Zigbee 3.0 End Device** — pairs directly with Zigbee2MQTT or Home Assistant ZHA over your existing Zigbee mesh without a vendor gateway or OpenEPaperLink AP (~15 s full BWR refresh).
-* **Low-RAM row-chunked renderer** — renders `400×300` BWR graphics in `1 KB` band chunks on the `32 KB` deep-sleep retention RAM architecture.
-* **7 built-in layouts** via custom Zigbee cluster `0xFC00`: `classic`, `sensor`, `alert`, `qr`, `chart`, `custom` (full-screen `400×300` LZ+XOR `custom_image`), and `dashboard`.
-* **Runtime orientation (`0° / 90° / 180° / 270°`)** — switch freely between landscape (`400×300`) and portrait (`300×400`) mounting.
-* **32 icons (`48×48` / `32×32` + inline `[icon]` tags) + packed UTF-8 fonts** — crisp weather/sensor icons scaled for the `4.2"` canvas, covering ASCII, German/French/Polish/Lithuanian, and Cyrillic.
-* **Magnetic Reed Switch (`PC5` on `XL3N`)** — detects magnet open/close edges and emits a Zigbee `Toggle` (`0x0006` / Z2M `action: "toggle"`) alongside NFC tap for door, gate, or mailbox automations.
-* **`ST25DV` NFC Tap** — supports `ST25DVxxK` / `KC` via `LPD` (`PC6`) and `PC4` interrupt; tapping with a phone blinks the blue LED twice and emits a Zigbee `Toggle` (`0x0006` / Z2M `action: "toggle"`).
-* **Battery monitoring (`PB0` ADC) & brownout protection** — prevents coin-cell brownout resets during e-paper updates; supports Zigbee OTA and NV state persistence.
+**Direct Zigbee 3.0 End Device:** pairs directly with Zigbee2MQTT or Home Assistant ZHA over your existing Zigbee mesh without a vendor gateway or OpenEPaperLink AP (~15 s full BWR refresh).
+
+**Band-cached upper-SRAM renderer:** renders `400×300` BWR graphics via an upper-SRAM 40-row band cache (`4,000 B`) and `2 KB` LZ4 window alongside the `32 KB` deep-sleep retention RAM architecture.
+
+**7 built-in layouts via custom Zigbee cluster `0xFC00`:** supports `classic`, `sensor`, `alert`, `qr`, `chart`, `custom` (full-screen `400×300` LZ+XOR `custom_image`), and `dashboard`, plus runtime orientation (`0° / 90° / 180° / 270°`) for landscape (`400×300`) and portrait (`300×400`) mounting.
+
+**32 icons (`48×48` / `32×32` + inline `[icon]` tags) & packed UTF-8 fonts:** crisp weather and sensor icons scaled for the `4.2"` canvas, covering ASCII, German/French/Polish/Lithuanian, and Cyrillic.
+
+**Magnetic Reed Switch (`PC5` on `XL3N`) & NFC Tap:** detects magnet open/close edges on `XL3N` and supports NFC wake-up on `PC4` IRQ (`NT082C` / `ST25DV` on populated PCBs), blinking the blue LED twice and emitting a Zigbee `Toggle` (`0x0006` / Z2M `action: "toggle"`).
+
+**Battery monitoring (`PB0` ADC) & brownout protection:** prevents coin-cell brownout resets during e-paper updates, supporting Zigbee OTA and NV state persistence.
 
 ## Quick Start & Flashing
 
-> **CRITICAL:** Flashing procedures differ between **`Stellar-XL-3N@` (`E31PA`, USB-UART)** and **`Stellar Pro 420R-N` (`D5LW`, RP2040 SWire)**. Do not mix tools or binaries across PCB revisions.
+> **CRITICAL:** Neither 4.2" revision requires opening the plastic enclosure (removing the battery bays/cover exposes the pads), yet flashing procedures differ completely between **`Stellar-XL-3N@` (`E31PA`, USB-UART)** and **`Stellar Pro 420R-N` (`D5LW`, RP2040 SWire)**. Do not mix tools or binaries across PCB revisions.
 
 <p align="center">
   <img src="docs/images/xl3n-wiring.jpg" alt="Hanshow Stellar-XL-3N@ (E31PA) wiring" width="420">
   <img src="docs/images/420rn-wiring.jpg" alt="Hanshow Stellar Pro 420R-N (D5LW) wiring" width="420">
 </p>
 
-1. **Read [`docs/FLASHING.md`](docs/FLASHING.md)** to identify your tag PCB (`E31PA` vs `D5LW`) and follow the matching wiring diagram.
+1. **Read [`docs/FLASHING.md`](docs/FLASHING.md)** to identify your tag PCB (`E31PA` green `HSEL5104_2M_69_01` vs `D5LW` black `HSEL5_04_20M_33`) and follow the matching wiring diagram.
 2. **Back up the stock flash** before writing anything (`512 KB` on `XL3N` via `TLSR825xComFlasher.py`, or `1024 KB` on `420RN` via `tools/flash_zbee.py --dump`). On initial flash from stock firmware, clear the MAC (`0x76000` on `XL3N`, `0xFF000` on `420RN`) and NV (`0x34000`, `0x7A000`) sectors while preserving factory calibration (`0x77000` on `XL3N`, `0xFE000` on `420RN`).
-3. **Flash** the matching binary from [Releases](https://github.com/steanlab/ZBee420/releases):
-   * `Stellar-XL-3N@` (`E31PA`): flash `Zbee420-XL3N.bin` via USB-UART adapter and `TLSR825xComFlasher.py`.
-   * `Stellar Pro 420R-N` (`D5LW`): flash `ZBee420RN.bin` via RP2040-Zero SWire bridge (`v1.6`) and [`tools/flash_zbee.py`](tools/flash_zbee.py) with `--erase-mac --erase-nv`.
-4. **Disconnect `SWS` (`PA7`)** and **pair** with your Zigbee coordinator (power-cycle the tag when factory-new, or trigger the `PC5` reed switch on `XL3N` to rejoin), then configure Zigbee2MQTT or ZHA below.
+3. **Flash** the matching binary from [Releases](https://github.com/steanlab/ZBee420/releases): for `Stellar-XL-3N@` (`E31PA`), flash `Zbee420-XL3N.bin` via USB-UART and `TLSR825xComFlasher.py`, and for `Stellar Pro 420R-N` (`D5LW`), flash `ZBee420RN.bin` via RP2040-Zero SWire bridge (`v1.6`) and [`tools/flash_zbee.py`](tools/flash_zbee.py) with `--erase-mac --erase-nv`.
+4. **Disconnect `SWS` (`PA7`)** and **pair** with your Zigbee coordinator (power-cycle the tag when factory-new, trigger the `PC5` reed switch on `XL3N`, or power-cycle 5x to factory reset on `420RN`), then configure Zigbee2MQTT or ZHA below.
 
 ## Home Assistant & Zigbee2MQTT Setup
 
@@ -98,21 +100,20 @@ external_converters:
 
 ### Home Assistant ZHA & Blueprints
 
-* **ZHA:** Copy [`zha/quirk_zbee420.py`](zha/quirk_zbee420.py) into your ZHA `custom_zha_quirks` directory and add `zha: custom_quirks_path: ...` to `configuration.yaml`.
-* **Blueprints:** Import [`ha/zbee420_sensor.yaml`](ha/zbee420_sensor.yaml), [`ha/zbee420_alert.yaml`](ha/zbee420_alert.yaml), or [`ha/zbee420_nfc_actions.yaml`](ha/zbee420_nfc_actions.yaml).
+Copy [`zha/quirk_zbee420.py`](zha/quirk_zbee420.py) into your ZHA `custom_zha_quirks` directory and add `zha: custom_quirks_path: ...` to `configuration.yaml`. Ready-to-import Blueprints are provided in [`ha/zbee420_sensor.yaml`](ha/zbee420_sensor.yaml), [`ha/zbee420_alert.yaml`](ha/zbee420_alert.yaml), and [`ha/zbee420_nfc_actions.yaml`](ha/zbee420_nfc_actions.yaml).
 
 ## Documentation
 
 | Document | Contents |
 | :--- | :--- |
-| [Hardware & Pinouts](docs/HARDWARE.md) | `E31PA` vs `D5LW` PCB identification, `UC8176` & `SSD1683` controllers, `PC5` reed switch, `ST25DV` NFC, `PB4` shared NOR bus |
+| [Hardware & Pinouts](docs/HARDWARE.md) | `E31PA` (`HSEL5104_2M_69_01`) vs `D5LW` (`HSEL5_04_20M_33`) PCB identification, `UC8176` & `SSD1683`, `PC5` reed, `NT082C` / `ST25DV` NFC, `PB4` shared CS/LED |
 | [Flashing & Backup](docs/FLASHING.md) | USB-UART (`TLSR825xComFlasher.py`) & RP2040 SWire (`tools/flash_zbee.py`) wiring, flash backup, `D5LW` internals, OTA updates |
 | [Recovery & Troubleshooting](docs/RECOVERY.md) | `PA7` / `SWS` lock-out recovery, `PB4` bus collision fixes, deep-sleep recovery |
+| [Recovery Script](tools/unlock_wipe.py) | Standalone Pico MicroPython SWire unlock and BootROM multi-slot wipe utility |
 | [RP2040 SWire Flasher](tools/flash_zbee.py) | CLI flasher for `Stellar Pro 420R-N` (`D5LW`) with `< 0x40000` protection, `--dump`, `--erase-mac`, and `--erase-nv` |
 | [Z2M Converter](z2m/zbee420.mjs) | Zigbee2MQTT external converter (`classic`, `sensor`, `alert`, `qr`, `chart`, `custom`, `dashboard`, `custom_image`, `toggle`) |
-| [ZHA Quirk](zha/quirk_zbee420.py) | Home Assistant ZHA quirk (`0xFC00` + `0x10`–`0x13` image commands) |
+| [ZHA Quirk](zha/quirk_zbee420.py) | Home Assistant ZHA quirk (`0xFC00` + `0x10..0x13` image commands) |
 
 ## License & Credits
 
-* Derived from [ZBee154](https://github.com/steanlab/ZBee154) and built on [ZigbeeTLc](https://github.com/pvvx/ZigbeeTLc) / Telink Zigbee SDK.
-* Project code and documentation are released under the [MIT License](LICENSE).
+Derived from [ZBee154](https://github.com/steanlab/ZBee154) and built on [ZigbeeTLc](https://github.com/pvvx/ZigbeeTLc) / Telink Zigbee SDK. Project code and documentation are released under the [MIT License](LICENSE). See [NOTICE.md](NOTICE.md) for upstream attributions.

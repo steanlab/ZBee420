@@ -1,137 +1,107 @@
-# Flashing & Backup Guide (`ZBee420`)
+# Flashing & Recovery Guide (ZBee420)
 
-The `4.2"` Hanshow Stellar tags use two distinct hardware layouts. **Identify your PCB revision before wiring or flashing:**
+Flashing tools and safety rules differ between the two `4.2"` hardware revisions. **Read carefully before connecting wires.**
 
-* **Hanshow Stellar-XL-3N@ (`E31PA`)** → flashed via **USB-UART** (`TLSR825xComFlasher.py`, `wf 0`, `512 KB` flash)
-* **Hanshow Stellar Pro 420R-N (`D5LW`)** → flashed via **RP2040 SWire** (`tools/flash_zbee.py`, `1024 KB` flash)
+## Part I: Hardware Identification & Wiring
 
-> **Always back up the full stock flash first.** Upper flash (`0x40000–0x7FFFF` on `E31PA`, `0x40000–0xFFFFF` on `D5LW`) holds factory calibration (`0x77000` / `0xFE000`) and stock data that cannot be regenerated if wiped.
+### Option A: Stellar-XL-3N@ (`E31PA`) via USB-UART
 
----
+```
+Tag Revision:   Hanshow Stellar-XL-3N@ (E31PA)
+PCB / Marking:  Green PCB, HSEL5104_2M_69_01 (battery-contact side)
+Internal Flash: 512 KB (Cal @ 0x77000, MAC @ 0x76000)
+Controller:     UC8176 / IL0398 (active-low BUSY)
+Tool:           TLSR825xComFlasher.py (3.3 V USB-UART)
+```
 
-## Part I: User Flashing & Backup Guide
+#### 1. Wiring
+No enclosure teardown is needed on `E31PA` (green PCB marked `HSEL5104_2M_69_01` on the battery-contact side): remove both `CR2450-2P3.0V` battery trays and connect a `3.3 V` USB-to-UART adapter (`CH340` or `CP2102`, avoiding `FT232RL` and adapters with LEDs heavily loading `RX`) to the 4 exposed test pads inside the battery compartment:
 
-### Option A: Hanshow Stellar-XL-3N@ (`E31PA`) via USB-UART
-
-<p align="center">
-  <img src="images/xl3n-wiring.jpg" alt="Hanshow Stellar-XL-3N@ (E31PA) wiring" width="520">
-</p>
-
-#### 1. Wiring (`USB-UART` Adapter over SWire)
-
-Connect a `3.3 V` USB-to-UART adapter (`CH340` or `CP2102`; avoid `FT232RL` and adapters with LEDs heavily loading `RX`) to the exposed test pads on the `E31PA` PCB (remove batteries before wired flashing):
-
-| USB-UART Adapter | `E31PA` Tag Pad | Notes |
-| :--- | :--- | :--- |
-| `3.3V` | `3V3` / `VCC` | Remove coin cells first |
+| Adapter Pin | Tag Pad | Notes |
+|---|---|---|
+| `3.3V` | `VCC` | Must be `3.3 V` (never `5 V`) |
 | `GND` | `GND` | Common ground |
-| `TX` (via `1 kΩ` resistor) | `SWS` (`PA7`) | Single-wire SWire transmit |
-| `RX` (direct) | `SWS` (`PA7`) | Single-wire SWire receive |
-| `RTS` *(or manual wire)* | `RESET` (`GND` pulse) | Needed for SWS activation (`500–700 ms` hold) |
+| `TX` | `SWS` (`PA7`) | Connect through a **`1 kOhm` resistor** |
+| `RX` | `SWS` (`PA7`) | Connect directly to `SWS` (tag side of the `1 kOhm` resistor) |
+| `RTS` (optional) | `RESET` | Or short `RESET` briefly to `GND` manually during `Activate` |
 
-#### 2. Back Up Stock Flash (`512 KB`)
-
-Download [`TLSR825xComFlasher.py`](https://github.com/pvvx/TlsrComSwireWriter) and read the full `512 KB` flash (`0x00000`–`0x80000`) before writing anything:
-
+#### 2. Backup Factory Flash (`512 KB`)
 ```bash
 python3 TLSR825xComFlasher.py -p /dev/ttyUSB0 -t 500 rf 0 0x80000 backup_xl3n_512k.bin
 ```
-
-Verify that `backup_xl3n_512k.bin` is exactly `524,288` bytes and not all `0xFF` or `0x00`.
+Verify you obtained a non-empty `524,288`-byte image before erasing anything.
 
 #### 3. Clear Stock MAC/NV Sectors (Initial Flash Only)
-
-On first install over stock Hanshow firmware, erase ONLY the `4 KB` MAC sector (`0x76000`) and Zigbee NV sectors (`0x7A000` / `0x34000`) so leftover vendor bytes do not create an invalid multicast IEEE address (such as `0xffffffffffff0b5b`) or corrupt pairing:
-
+**NEVER run chip erase (`ea`)**, as that destroys radio calibration at `0x77000`. Instead, erase only the 4 KB MAC sector (`0x76000`) and Zigbee NV sectors (`0x34000` and `0x7A000`):
 ```bash
 python3 TLSR825xComFlasher.py -p /dev/ttyUSB0 -t 500 es 0x76000 0x1000
+python3 TLSR825xComFlasher.py -p /dev/ttyUSB0 -t 500 es 0x34000 0xc000
 python3 TLSR825xComFlasher.py -p /dev/ttyUSB0 -t 500 es 0x7a000 0x6000
 ```
 
-> **CRITICAL:** **Never run full chip erase (`ea`)!** Factory radio calibration resides at `0x77000` (`0x5E000..0x7FFFF`).
-
-#### 4. Flash `Zbee420-XL3N`
-
-Download `Zbee420-XL3N-<version>.bin` (or `Zbee420-XL3N.bin`) from [Releases](https://github.com/steanlab/ZBee420/releases):
-
+#### 4. Flash Firmware
 ```bash
 python3 TLSR825xComFlasher.py -p /dev/ttyUSB0 -t 500 wf 0 Zbee420-XL3N-<version>.bin
 ```
+Disconnect `SWS` (`PA7`), insert batteries, and pair with your Zigbee coordinator.
 
-Disconnect the `SWS` wire (`PA7`) and power-cycle the tag after flashing finishes.
+> **Stuck in Deep Sleep or Write-Protected?** If `TLSR825xComFlasher.py` cannot activate the tag or reports write protection, see [RECOVERY.md](RECOVERY.md) (`tools/unlock_wipe.py` on a Raspberry Pi Pico).
 
 ---
 
-### Option B: Hanshow Stellar Pro 420R-N (`D5LW`) via RP2040 SWire
+### Option B: Stellar Pro 420R-N (`D5LW`) via RP2040-Zero SWire
 
-<p align="center">
-  <img src="images/420rn-wiring.jpg" alt="Hanshow Stellar Pro 420R-N (D5LW) wiring" width="520">
-</p>
+```
+Tag Revision:   Hanshow Stellar Pro 420R-N (D5LW)
+PCB / Marking:  Black PCB, HSEL5_04_20M_33 (MCU side), single HS9118 IC
+Internal Flash: 1024 KB (JEDEC eb6014, Cal @ 0xFE000, MAC @ 0xFF000)
+Controller:     SSD1683 (active-high BUSY)
+Tool:           tools/flash_zbee.py + hanshow-rp2040-programmer (v1.6 UF2)
+```
 
-The `D5LW` revision carries a **`1024 KB` (`JEDEC eb6014`) internal flash**, fails with `Timeout! Flash status 0xff!` in upstream `TLSR825xComFlasher.py`, and **must** be flashed using the RP2040-Zero SWire PIO bridge (`hanshow-rp2040-programmer` **v1.6**) and [`tools/flash_zbee.py`](../tools/flash_zbee.py).
+The `D5LW` revision carries a `1024 KB` (`JEDEC eb6014`) internal flash inside `HS9118` with 16-bit write-protection bits (`SR2`/`CMP`), requiring `tools/flash_zbee.py` and an RP2040-Zero / Pico flashed with [`hanshow-rp2040-programmer` (v1.6 UF2)](https://github.com/gerard780/hanshow-rp2040-programmer).
 
-1. Connect `3.3V`, `GND`, `SWS` (`PA7`), and `RST` between the RP2040-Zero bridge (`v1.6`) and the `D5LW` test pads (remove batteries first).
-2. Download `ZBee420RN-<version>.bin` from [Releases](https://github.com/steanlab/ZBee420/releases).
-3. On **initial flash** from stock firmware, run with `--dump`, `--erase-mac`, and `--erase-nv` from inside `hanshow-rp2040-programmer` (backs up `1024 KB`, clears multicast garbage such as `5b0bffffffffffff` at `0xFF000` and old NV at `0x34000` / `0x7A000`, while protecting factory calibration at `0xFE000`):
-
+1. No enclosure teardown is needed on the black `HSEL5_04_20M_33` (`D5LW`) PCB: remove the battery cover and both `CR2450-2P3.0V` packs to expose the 6-pad edge header (`GND`, `RST`, `TX`, `VCC`, `RX`, `SWS`), then connect the RP2040-Zero bridge (`v1.6`) as `GP0` (via `1 kOhm` resistor) -> `SWS`, `GP1` -> `SWS`, `GP2` -> `RST`, `3V3` -> `VCC`, `GND` -> `GND`.
+2. Clone `hanshow-rp2040-programmer` alongside `ZBee420` (or set `HANSHOW_PROGRAMMER_DIR`) and install its Python venv (`pyserial`, `pyusb`).
+3. On initial flash from stock firmware, back up all `1024 KB`, clear multicast vendor MAC (`0xFF000`) and Zigbee NV (`0x34000..0x3FFFF`, `0x7A000..0x7FFFF`), flash `ZBee420RN.bin`, verify SHA-256 readback, and reset:
 ```bash
 cd ~/hanshow-rp2040-programmer
-sudo .venv/bin/python ~/ZBee420/tools/flash_zbee.py -p /dev/ttyACM0 --dump backup_420rn.bin --erase-mac --erase-nv ~/Downloads/ZBee420RN-<version>.bin
+sudo .venv/bin/python ~/ZBee420/tools/flash_zbee.py \
+    -p /dev/ttyACM0 \
+    --dump ~/backup_420rn_1024k.bin \
+    --erase-mac --erase-nv \
+    ~/Downloads/ZBee420RN-<version>.bin
 ```
-
-For subsequent wired updates where you want to keep the existing Zigbee MAC and pairing, omit `--dump`, `--erase-mac`, and `--erase-nv`:
-
-```bash
-sudo .venv/bin/python ~/ZBee420/tools/flash_zbee.py -p /dev/ttyACM0 ~/Downloads/ZBee420RN-<version>.bin
-```
-
-Pass `--run` to trigger a soft CPU reset (`0x006f = 0x22`) automatically after verification, or omit `--run`, disconnect the `SWS` (`PA7`) wire so it does not load the active-low blue LED, and power-cycle the tag.
+4. For subsequent updates when preserving existing Zigbee pairing/MAC, omit `--erase-mac --erase-nv` (or use wireless Zigbee OTA).
+5. **Disconnect `SWS` (`PA7`)** before inserting batteries, because `PA7` doubles as the active-low Blue LED.
 
 ---
 
-### Re-Flashing Over Wire After ZBee420 Is Installed
+## Part II: Why `tools/flash_zbee.py` Exists (`D5LW` Internals)
 
-Once `ZBee420` is installed, `PA7` (`SWS`) shares its pin with the active-low **blue LED** (e-paper SPI uses `PB4`/`PB5`/`PB6`). The firmware keeps `PA7` in `AS_SWIRE` when idle or asleep and temporarily switches it to GPIO only while blinking blue, but deep sleep activates quickly once booted:
+Standard `TLSR825xComFlasher.py` reads flash via `rf` on `D5LW` yet immediately fails on writes (`Timeout! Flash status 0xff!`), and `hanshow-rp2040-programmer`'s built-in `flash_application.py` caps writes at `128 KB`. `tools/flash_zbee.py` solves four hardware constraints simultaneously:
 
-1. Start the flasher or hold `RESET` to `GND`.
-2. Release `RESET` (or power-cycle) right as the flasher attempts SWire activation.
-3. Disconnect `SWS` before powering normally so `LED_BLUE` works cleanly.
-4. For day-to-day firmware updates once paired, use **Zigbee OTA** via Zigbee2MQTT instead of wired flashing.
+| Issue | Root Cause on `D5LW` / RP2040 Bridge | Fix in `tools/flash_zbee.py` |
+|---|---|---|
+| **Reset Gate (`DTR+RTS`)** | `hanshow-rp2040-programmer` pulls `GP2` (`RST`) low only while **both `DTR` and `RTS`** are asserted | Holds `port.dtr = True` across `reader.activate()` |
+| **`Flash status 0xff!`** | Flash is in Deep Power-Down (`0xB9`), and RP2040 PIO bridge MSPI reads require `0x0d = 0x0a` plus a dummy byte | Issues `0xAB` wake, uses `0x00b3 = 0x80`, `[cmd, ..., 0x00]` to `0x0c`, and `0x0d = 0x0a` before `block_read()` |
+| **16-Bit Write Protection** | `JEDEC eb6014` ships with `CMP` / `BP` bits set across `SR1` and `SR2` (`mask 0x407C`) | Reads `0x05` / `0x35`, clears `0x407C` via 16-bit `0x01 lo hi` |
+| **Image Size Limit & Upper MAC** | Zigbee 3.0 images (`ZBee420RN.bin`) are `~200 KB` (`0x32000`, 50 sectors), and `1 MB` `D5LW` stores MAC at `0xFF000` | Raises `MAX_FW_BYTES` to `0x40000` (`256 KB`), writes sectors `1..N-1` before sector `0`, verifies SHA-256, and clears `0xFF000` with `--erase-mac` |
 
-See [Recovery & Troubleshooting](RECOVERY.md) if the tag does not respond on `SWS`.
+### Troubleshooting `flash_zbee.py`
+If `0x0602` reads `0x00` instead of `0x05`, verify `GP2` is connected to `RST`, `GP0` (`1 kOhm`) + `GP1` are connected to `SWS`, and the tag battery is removed. If `PermissionError` occurs on `/dev/bus/usb`, run with `sudo` or add a udev rule for `ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4012"`.
 
 ---
 
-## Part II: Flashing Internals and Developer Porting Guide (`E31PA` vs `D5LW`)
+## Part III: Wireless Zigbee OTA Updates
 
-While **Hanshow Stellar-XL-3N@ E31PA** (`Zbee420-XL3N`) can be flashed directly using upstream `TLSR825xComFlasher.py` (`wf 0`), **Hanshow Stellar Pro 420R-N D5LW** (`ZBee420RN`) fails with `Timeout! Flash status 0xff!` when written through the RP2040-Zero SWire PIO bridge (`hanshow-rp2040-programmer`). This section explains the exact protocol causes and documents `tools/flash_zbee.py` so developers can port the routine to other Telink `TLSR825x` and `TLSR8359` tags.
+Once running ZBee420, subsequent firmware updates require no wired connection:
+1. Download the `.zigbee` OTA file for your target (`Zbee420-XL3N-*.zigbee` for `0x8420` or `ZBee420RN-*.zigbee` for `0x8421`) from [Releases](https://github.com/steanlab/ZBee420/releases).
+2. Configure your local Zigbee2MQTT OTA index (or ZHA OTA directory) with the `.zigbee` file.
+3. Trigger an OTA check in Zigbee2MQTT (and optionally wake the sleepy tag via reed switch on `XL3N` or NFC tap).
 
-### 1. Why `TLSR825xComFlasher.py` Fails on `D5LW`
+---
 
-| Stage | Upstream `TLSR825xComFlasher.py` Behavior | Why `D5LW` on RP2040-Zero Fails | How `tools/flash_zbee.py` Solves It |
-| :--- | :--- | :--- | :--- |
-| Hardware Reset (`RST`) | Asserts only `RTS` during `activate()` | On the RP2040-Zero bridge (`hanshow-rp2040-programmer` v1.6), `GP2` pulls `RST` low only while **both `DTR` and `RTS`** are asserted | Sets `port.dtr = True` right before calling `reader.activate(port, tact)` so `RTS` pulses from `activate()` trigger `GP2` automatically |
-| SPI Flash Wakeup | Calls `FlashWriteEnable` and `WRSR` without waking flash | If CPU Stop (`0x0602 = 0x05`) halts the MCU out of reset before the bootloader issues `0xAB`, internal SPI flash stays in Deep Power-Down and returns `0xFF` on `0x05` | Issues `0xAB` (Release from Deep Power-Down) followed by a 5 ms delay before reading status |
-| SPI Status Polling (`0x05` / `0x35`) | Writes `0x0d = 0x00` and reads via standard single-byte SWire read without `0x0d = 0x0a` | The RP2040 PIO bridge requires MSPI auto-read clock setup (`0x0d = 0x0a`) plus a dummy byte appended to `0x0c` before `block_read()` captures the SPI reply. Without it, `0x05` always returns `0xFF` (`WIP = 1` forever) | Wraps every SPI transaction in `0x00b3 = 0x80` (FIFO mode), `0x0d = 0x00`, writes command plus dummy `0x00` to `0x0c`, switches `0x0d = 0x0a`, and reads via `bench.block_read()` |
-| Flash Protection (`SR1` + `SR2`) | Clears only 1-byte `SR1` (`0x01 0x00`) | Chips such as `0xEB6014` (`D5LW`) or `0xEB6013` / `0x026255` use a 16-bit status register (`SR1` via `0x05`, `SR2` via `0x35`). A 1-byte write can fail to clear `CMP` (`0x4000`) or `BP` bits (`0x007C`) | Reads both `SR1` and `SR2`, masks out `0x407C`, writes both bytes via `0x01 lo hi`, and verifies `(status & 0x407C) == 0` |
-| Image Size Limit & Upper MAC | Upstream `flash_application.py` caps writes at `0x20000` (128 KB) and requires a Nebular `flash-plan.json` | Zigbee 3.0 images (`ZBee420RN.bin`) are ~200 KB (`0x32000`, 50 sectors) and 1 MB `D5LW` stores Zigbee MAC at `0xFF000` | Raises `MAX_FW_BYTES` to `0x40000` (256 KB), keeps `0x40000..0xFFFFF` protected by default, and exposes `--dump`, `--erase-mac` (`0x76000` + `0xFF000`), and `--erase-nv` (`0x34000..0x3FFFF`, `0x7A000..0x7FFFF`) while preserving `0xFE000` calibration |
+## Returning to Stock / Brick Recovery
 
-### 2. Low-Level SWire to MSPI Transaction Sequence
-
-Developers porting this flow to C, MicroPython, or another host tool need to reproduce five exact Telink register operations over SWire (24-bit address width selected via `bench.select_825x_width(dev)`).
-
-| Step | SWire Register | Value / Sequence | Purpose |
-| :--- | :--- | :--- | :--- |
-| 1 | `0x0602` | Write `0x05`, read back `0x05` | Halts the TC32 CPU immediately after `RST` release |
-| 2 | `0x00b2` | Calibrate SWire clock divider (`24 MHz`) | Synchronizes SWire timing to the internal RC oscillator |
-| 3 | `0x00b3` | Write `0x80` before MSPI burst, `0x00` after | Enables Telink FIFO register mode so multi-byte writes to `0x0c` stream into MSPI without incrementing the address |
-| 4 | `0x000d` | Write `0x00` (CS low), `0x0a` (auto-read clock), `0x01` (CS high) | Controls MSPI chip select and enables PIO response capture on `0x0c` |
-| 5 | `0x000c` | `[opcode, ...args]` (plus `[0x00]` if `count > 0`) | Transfers SPI bytes to internal flash. Reading `count` bytes via `block_read` from `0x0c` returns the exact SPI flash response |
-
-### 3. Safe Programming Order and Verification
-
-To keep the tag recoverable if power drops mid-flash, `tools/flash_zbee.py` programs sectors `1..N-1` first and programs sector `0` (`0x00000`) last, because the `TLSR8359` Boot ROM scans for the `KNLT` signature (`+0x08`) starting at `0x00000`. Before erasing any 4 KB sector (`0x20`), it reads the live sector (`0x03`) and skips erase/program when all 4096 bytes already match, reducing flash wear during repeated testing. Every modified sector is immediately read back and compared byte-for-byte, followed by a full image readback SHA-256 verification before exiting.
-
-### 4. Adapting to Other Telink Tags
-
-To port `tools/flash_zbee.py` to another `TLSR825x` or `TLSR8359` tag family, verify three items against the target hardware: check `MAX_FW_BYTES` so upper factory calibration sectors are never touched (for 512 KB chips keep `<= 0x40000` if `0x40000+` holds OTA or calibration data, and protect `0x77000` on 512 KB or `0xFE000` on 1024 KB), verify the JEDEC ID (`0x9F`) and protection mask (`0x407C` covers standard `CMP` + `BP0..BP4` on `EB60xx` / `8560xx` / `C860xx` parts, while `16-bit` vs `8-bit` `WRSR` varies on older Macronix/Winbond parts), and keep `0x00b3` / `0x000d = 0x0a` intact when communicating over the RP2040 PIO bridge.
+Because the `TLSR8359` BootROM scans `0x00000`, `0x20000`, and `0x40000` sequentially for `KNLT`, erasing only `0x00000` leaves any backup image at `0x40000` bootable. To restore stock firmware cleanly on `D5LW`, pass your original `backup_420rn_1024k.bin` to `tools/flash_zbee.py` (`--erase-nv` optional, avoid `--erase-mac` if keeping stock MAC). For locked-out `PA7` / `SWS` recovery on `E31PA` or wiping all three `KNLT` slots, see [RECOVERY.md](RECOVERY.md).
