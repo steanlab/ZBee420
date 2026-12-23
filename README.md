@@ -12,6 +12,8 @@ Standalone **Zigbee 3.0** custom firmware for surplus **Hanshow Stellar 4.2"** e
 
 > **Project pages:** [Releases & OTA](https://github.com/steanlab/ZBee420/releases) | [Flashing Guide](docs/FLASHING.md) | [Hardware Reference](docs/HARDWARE.md)
 
+<img src="docs/images/zbee420_demo.jpg" alt="Hanshow Stellar 4.2&quot; tag running ZBee420 Zigbee 3.0 firmware" width="100%">
+
 ## Why 4.2"?
 
 | Metric | Compact ESL Tags (`1.54"`) | Medium ESL Tags (`2.13"`) | Hanshow Stellar `4.2"` (`ZBee420`) |
