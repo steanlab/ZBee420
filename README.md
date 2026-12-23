@@ -10,7 +10,7 @@
 
 Standalone **Zigbee 3.0** custom firmware for surplus **Hanshow Stellar 4.2"** electronic shelf labels (`400×300`, 3-color Black/White/Red, based on the Telink `TLSR825x` / `TLSR8359` / `HS9118` SoC family). Originally derived from [steanlab/ZBee154](https://github.com/steanlab/ZBee154) and adapted for large-format `4.2"` panels, hardware reed switches, and dual `CR2450-2P3.0V` battery bays (`4× CR2450` total) with no enclosure teardown required for programming.
 
-> **Project pages:** [Releases & OTA](https://github.com/steanlab/ZBee420/releases) | [Flashing Guide](docs/FLASHING.md) | [Hardware Reference](docs/HARDWARE.md)
+> **Project pages:** [Hackaday.io](https://hackaday.io/project/207886-zbee350-zbee420-35-bwry-42-zigbee-esls) | [Releases & OTA](https://github.com/steanlab/ZBee420/releases) | [Flashing Guide](docs/FLASHING.md) | [Hardware Reference](docs/HARDWARE.md)
 
 <img src="docs/images/zbee420_demo.jpg" alt="Hanshow Stellar 4.2&quot; tag running ZBee420 Zigbee 3.0 firmware" width="100%">
 
