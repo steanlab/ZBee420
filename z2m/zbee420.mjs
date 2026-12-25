@@ -192,10 +192,19 @@ function zbeeLzCompress(src) {
 }
 
 function encodeZBeeCustomImage(val, rowBytes) {
-    if (typeof val !== 'string' || !val.trim()) {
+    let rawInput = val;
+    let objFmt = 2;
+    if (val && typeof val === 'object' && !Buffer.isBuffer(val)) {
+        if (val.format !== undefined) {
+            objFmt = Number(val.format);
+            if (objFmt !== 1 && objFmt !== 2) throw new Error(`Unsupported custom_image format: ${objFmt}`);
+        }
+        rawInput = val.data;
+    }
+    if (typeof rawInput !== 'string' || !rawInput.trim()) {
         throw new Error('custom_image must be a non-empty base64 string');
     }
-    const raw = Buffer.from(val.trim(), 'base64');
+    const raw = Buffer.from(rawInput.trim(), 'base64');
     if (raw.length === 0) throw new Error('custom_image invalid base64');
 
     if (raw.length > 7 && raw[0] === 0x5A && raw[1] === 0x42) {
@@ -210,6 +219,9 @@ function encodeZBeeCustomImage(val, rowBytes) {
         return {payload, crc32: expectedCrc, format};
     }
 
+    if (raw.length > 0 && raw.length <= IMG_MAX_BYTES) {
+        return {payload: raw, crc32: crc32(raw), format: objFmt};
+    }
     if (raw.length !== IMG_RAW_BYTES) {
         throw new Error(`custom_image raw buffer must be ${IMG_RAW_BYTES} bytes (got ${raw.length})`);
     }
@@ -414,7 +426,7 @@ const tzLocal = {
             let batchBytes = 0;
 
             for (const [k, v] of entries) {
-                const sz = typeof v === 'string' ? 3 + Buffer.byteLength(v, 'utf8') : 4;
+                const sz = typeof v === 'string' ? 4 + Buffer.byteLength(v, 'utf8') : (k === 'icon' ? 5 : 4);
                 if (batchBytes > 0 && batchBytes + sz > MAX_WRITE_BYTES) {
                     await entity.write(ZBEE_PANEL_CLUSTER, batch, SEND_OPTS);
                     batch = {};
