@@ -207,7 +207,7 @@ function encodeZBeeCustomImage(val, rowBytes) {
     const raw = Buffer.from(rawInput.trim(), 'base64');
     if (raw.length === 0) throw new Error('custom_image invalid base64');
 
-    if (raw.length > 7 && raw[0] === 0x5A && raw[1] === 0x42) {
+    if (raw.length > 7 && raw[0] === 0x5A && raw[1] === 0x42 && (raw[2] === 1 || raw[2] === 2)) {
         const format = raw[2];
         if (format !== 1 && format !== 2) throw new Error(`Unsupported pre-compressed format: ${format}`);
         const expectedCrc = raw.readUInt32LE(3);
