@@ -102,4 +102,4 @@ if __name__ == "__main__":
 ## Next Steps
 For **`Stellar-XL-3N@` (`E31PA`)**, flash `Zbee420-XL3N-<version>.bin` via `TLSR825xComFlasher.py` (`wf 0`, clearing `0x76000`, `0x34000..0x3FFFF`, and `0x7A000..0x7FFFF` via `es 0x76000 0x1000`, `es 0x34000 0xc000`, and `es 0x7a000 0x6000` on first install, never `ea`).
 
-For **`Stellar Pro 420R-N` (`D5LW`)**, flash `ZBee420RN-<version>.bin` via [`tools/flash_zbee.py`](../tools/flash_zbee.py) with `--erase-mac --erase-nv`.
+For **`Stellar Pro 420R-N` (`D5LW`)** or **`Polaris Pro 420 QN` (`HSEL3_04_20M_32`)**, flash `ZBee420RN-<version>.bin` or `ZBee420QN-<version>.bin` via [`tools/flash_zbee.py`](../tools/flash_zbee.py) with `--erase-mac --erase-nv` (on `420 QN`, `tools/flash_zbee.py` automatically preserves `0x0FE000..0x0FFFFF`).
