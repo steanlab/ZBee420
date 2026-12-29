@@ -28,6 +28,7 @@ class RawBytes(bytes):
 
 class ZBee420PanelAccent(t.enum8):
     Normal = 0x00
+    Yellow = 0x01
     Red = 0x02
 
 
