@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Flash ZBee420 / ZBee420RN firmware (.bin up to 256 KB) via hanshow-rp2040-programmer RP2040-Zero bridge."""
+"""Flash ZBee420 / ZBee420RN / ZBee420QN firmware (.bin up to 256 KB) via hanshow-rp2040-programmer RP2040-Zero bridge."""
 import argparse
 import hashlib
 import importlib.util
@@ -158,9 +158,10 @@ def main():
     ap.add_argument("--programmer-dir", type=Path, default=None, help="Path to hanshow-rp2040-programmer checkout")
     ap.add_argument("--dump", type=Path, default=None, help="Dump full flash to file before any writes")
     ap.add_argument("--erase-mac", action="store_true", help="Erase 4 KB MAC sector (0x76000 and 0xFF000 on 1 MB flash)")
+    ap.add_argument("--force-erase-ff000", action="store_true", help="Force erase 0xFF000 even if Polaris 0x0FE000 config signature is present")
     ap.add_argument("--erase-nv", action="store_true", help="Erase Zigbee NV sectors 0x34000..0x3FFFF and 0x7A000..0x7FFFF")
     ap.add_argument("--run", action="store_true", help="Reset CPU after verified write")
-    ap.add_argument("firmware", type=Path, nargs="?", default=None, help="Path to Zbee420-XL3N.bin or ZBee420RN.bin")
+    ap.add_argument("firmware", type=Path, nargs="?", default=None, help="Path to Zbee420-XL3N.bin, ZBee420RN.bin, or ZBee420QN.bin")
     args = ap.parse_args()
 
     if args.firmware is None and args.dump is None and not args.erase_mac and not args.erase_nv:
@@ -223,10 +224,23 @@ def main():
         else:
             flag76 = "OK"
         print(f"MAC@0x76000: {mac76.hex()} [{flag76}]")
+
+        has_polaris_cfg = False
         if flash_bytes >= 0x100000:
+            cfgfe = flash.spi([3, 0x0f, 0xe0, 0x00], 4)
+            has_polaris_cfg = (cfgfe == b"\x95\x1d\x0f\x0c")
             macff = flash.spi([3, 0x0f, 0xf0, 0x00], 8)
-            flagff = "EMPTY" if macff == b"\xff" * 8 else ("MULTICAST_BAD" if (macff[0] & 1) else "OK")
+            if macff == b"\xff" * 8:
+                flagff = "EMPTY"
+            elif macff[0] & 1:
+                flagff = "MULTICAST_BAD"
+            elif has_polaris_cfg and macff[2:] == b"\xff" * 6:
+                flagff = "TRIM_420QN"
+            else:
+                flagff = "OK"
             print(f"MAC@0xFF000: {macff.hex()} [{flagff}]")
+            if has_polaris_cfg:
+                print("Detected Polaris factory config at 0x0FE000 (preserving 0x0FE000..0x0FFFFF by default).")
 
         if args.dump is not None:
             print(f"Dumping {flash_bytes // 1024} KB to {args.dump}...")
@@ -241,7 +255,10 @@ def main():
             print(f"Saved dump: {args.dump} ({len(dump_data)} bytes)")
 
         if args.erase_mac:
-            mac_sectors = [0x76000] + ([0xff000] if flash_bytes >= 0x100000 else [])
+            erase_ff000 = (flash_bytes >= 0x100000) and (not has_polaris_cfg or args.force_erase_ff000)
+            if flash_bytes >= 0x100000 and has_polaris_cfg and not args.force_erase_ff000:
+                print("Skipping 0xFF000 erase to preserve 420 QN factory trim (pass --force-erase-ff000 after backup if needed).")
+            mac_sectors = [0x76000] + ([0xff000] if erase_ff000 else [])
             for off in mac_sectors:
                 flash.extra_erase_sectors.add(off)
                 changed = flash.erase_sector_ff(off)
