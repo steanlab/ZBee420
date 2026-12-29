@@ -61,7 +61,7 @@ Part of the unified **ZBee** open-source Zigbee 3.0 firmware series for surplus 
 
 ## Quick Start & Flashing
 
-> **CRITICAL:** Neither 4.2" revision requires opening the plastic enclosure (removing the battery bays/cover exposes the pads), yet flashing procedures differ completely between **`Stellar-XL-3N@` (`E31PA`, USB-UART)** and **`Stellar Pro 420R-N` (`D5LW`, RP2040 SWire)**. Do not mix tools or binaries across PCB revisions.
+> **CRITICAL:** `Stellar-XL-3N@` (`E31PA`) and `Stellar Pro 420R-N` (`D5LW`) expose their pads directly inside the battery bay without opening the shell, whereas `Polaris Pro 420 QN` (`HSEL3_04_20M_32`) uses a hermetically welded enclosure with programming pads facing the solid rear plastic wall. Do not mix tools, binaries, or wiring across PCB revisions.
 
 <p align="center">
   <img src="docs/images/xl3n-wiring.jpg" alt="Hanshow Stellar-XL-3N@ (E31PA) wiring" width="420">
@@ -72,6 +72,12 @@ Part of the unified **ZBee** open-source Zigbee 3.0 firmware series for surplus 
 2. **Back up the stock flash** before writing anything (`512 KB` on `XL3N` via `TLSR825xComFlasher.py`, or `1024 KB` on `420RN`/`420 QN` via `tools/flash_zbee.py --dump`). On initial flash from stock firmware, clear the MAC (`0x76000` on `XL3N`/`420 QN`, `0xFF000` on `420RN`) and NV (`0x34000`, `0x7A000`) sectors while preserving factory calibration/config (`0x77000` on `XL3N`, `0xFE000` on `420RN`, and `0x0FE000..0x0FFFFF` on `420 QN`—handled automatically by `tools/flash_zbee.py`).
 3. **Flash** the matching binary from [Releases](https://github.com/steanlab/ZBee420/releases): for `Stellar-XL-3N@` (`E31PA`), flash `Zbee420-XL3N.bin` via USB-UART and `TLSR825xComFlasher.py`; for `Stellar Pro 420R-N` (`D5LW`) or `Polaris Pro 420 QN` (`HSEL3_04_20M_32`), flash `ZBee420RN.bin` or `ZBee420QN.bin` via RP2040-Zero SWire bridge (`v1.6`) and [`tools/flash_zbee.py`](tools/flash_zbee.py) with `--erase-mac --erase-nv`.
 4. **Disconnect `SWS` (`PA7`)** and **pair** with your Zigbee coordinator (power-cycle the tag when factory-new, trigger the `PC5` reed switch on `XL3N`, or power-cycle 5x to factory reset on `420RN`), then configure Zigbee2MQTT or ZHA below.
+
+### Polaris Pro 420 QN Drilling & Pogo Jig
+
+Unlike `XL3N` and `420RN`, the `Polaris Pro 420 QN` (`HSEL3_04_20M_32`) enclosure is ultrasonically welded and places its programming pads (`NRST`, `TXD`, `RXD`, `SWS`, `VCC`, and `GND`) face-down against the 1.9 mm ABS rear shell rather than inside the removable battery bay. To access `NRST`, `SWS`, `VCC`, and `GND` without cracking the bezel or risking the e-ink glass, use the parametric 3D-printed drilling and pogo jig in [`cad/polaris-420qn-jig/`](cad/polaris-420qn-jig/).
+
+The jig uses a rigid outer cradle keyed to the 88 x 100 mm housing and the 30.5 mm battery compartment step, paired with top-drop inserts so you can drill and flash without shifting the tag. Two split drilling inserts (`drill_a` for `NRST` + `VCC` at 9.0 mm spacing, and `drill_b` for `SWS` + `GND` at 4.5 mm spacing) accommodate 14G or 15G blunt needle steel bushings despite the tight 2.25 mm pad pitch, while a dedicated `pogo` insert (`11.0 mm` height) aligns standard 16.5 mm `P50` or `P75` pogo pins to the pads recessed roughly 4.0 mm beneath the rear wall. Always remove the `CF332267` 3.0 V battery first, use a hard depth stop set around 14.1 to 14.2 mm from the top of the 12.0 mm drilling guide (preferably with a manual pin vise or flat-bottom carbide PCB endmill so a twist bit cannot grab and tear the pads), or use the `slot` insert to cut a single 3.2 mm window. Full assembly notes and STL files are documented in [`cad/polaris-420qn-jig/README.md`](cad/polaris-420qn-jig/README.md).
 
 ## Home Assistant & Zigbee2MQTT Setup
 
@@ -118,6 +124,7 @@ Copy [`zha/quirk_zbee420.py`](zha/quirk_zbee420.py) into your ZHA `custom_zha_qu
 | [RP2040 SWire Flasher](tools/flash_zbee.py) | CLI flasher for `Stellar Pro 420R-N` (`D5LW`) with `< 0x40000` protection, `--dump`, `--erase-mac`, and `--erase-nv` |
 | [Z2M Converter](z2m/zbee420.mjs) | Zigbee2MQTT external converter for older Z2M builds (`26.146.0+` includes native built-in support) |
 | [ZHA Quirk](zha/quirk_zbee420.py) | Home Assistant ZHA quirk (`0xFC00` + `0x10..0x13` image commands) |
+| [Polaris Pro 420 QN Jig](cad/polaris-420qn-jig/) | OpenSCAD source, STL files, and rear-wall drilling/pogo guide for sealed `Polaris Pro 420 QN` (`HSEL3_04_20M_32`) enclosures |
 
 ## License & Credits
 
