@@ -30,10 +30,10 @@ Part of the unified **ZBee** open-source Zigbee 3.0 firmware series for surplus 
 | Repository | Size | Resolution & Colors | SoC | Supported Tag Models | Protocol Engine |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[ZBee154](https://github.com/steanlab/ZBee154)** | 1.54" / 1.60" | `200×200` (BWRY / BWR) | `TLSR8359` | Nebular 154Q-N / Plus / Pro, Nebular 154R-N, Stellar Pro-154R-N, Polaris 160SQ-NP | `0xFC00` v1 (5 layouts, 24 icons) |
-| **[ZBee213](https://github.com/steanlab/ZBee213)** | 2.13" / 2.30" | `250×122` BWR/BWRY, `212×104` BW | `TLSR8359` | Stellar Pro-213R-N, Stellar-M3N@ (`JD79656`/`SSD1680`/`UC`), Stellar-MN@, Stellar-MFN@, Polaris Pro 230SQ-N | `0xFC00` v2 (7 layouts, `dashboard`, LZ4, 32 icons) |
-| **[ZBee350](https://github.com/steanlab/ZBee350)** | 3.50" | `480×232` (BWRY) | `TLSR8258` / `TLSR8359` | Polaris Pro 350EQ-HN (`HSEL40_03_50M_46`) | `0xFC00` v2 (7 layouts, `dashboard`, 20 KiB LZ4, 32 icons) |
-| **[ZBee420](https://github.com/steanlab/ZBee420)** *(this repo)* | 4.20" | `400×300` (BWR / BWRY) | `TLSR825x` / `TLSR8359` | Stellar-XL-3N@ E31PA *(reed switch)*, Stellar Pro 420R-N D5LW, Polaris Pro 420 QN (`HSEL3_04_20M_32`) | `0xFC00` v2 (7 layouts, `dashboard`, 16 KiB LZ4, 32 icons) |
-| **[ZBee437](https://github.com/steanlab/ZBee437)** | 4.37" | `480×176` (BWRY) | `TLSR8258` | Nebular Pro 437Q-N (`HSEL4Q_04_37M_32`) | `0xFC00` v2 (7 layouts, `dashboard`, 12 KiB LZ4, 32 icons) |
+| **[ZBee213](https://github.com/steanlab/ZBee213)** | 2.13" / 2.30" | `250×122` BWR/BWRY, `212×104` BW | `TLSR8359` | Stellar Pro-213R-N, Stellar-M3N@ (`JD79656`/`SSD1680`/`UC`), Stellar-MN@, Stellar-MFN@, Polaris Pro 230SQ-N | `0xFC00` v2 (7 layouts, `dashboard`, LZ4 + `ZBS1`, 32 icons) |
+| **[ZBee350](https://github.com/steanlab/ZBee350)** | 3.50" | `480×232` (BWRY) | `TLSR8258` / `TLSR8359` | Polaris Pro 350EQ-HN (`HSEL40_03_50M_46`) | `0xFC00` v2 (7 layouts, `dashboard`, 20 KiB LZ4 + `ZBS1`, 32 icons) |
+| **[ZBee420](https://github.com/steanlab/ZBee420)** *(this repo)* | 4.20" | `400×300` (BWR / BWRY) | `TLSR825x` / `TLSR8359` | Stellar-XL-3N@ E31PA *(reed switch)*, Stellar Pro 420R-N D5LW, Polaris Pro 420 QN (`HSEL3_04_20M_32`) | `0xFC00` v2 (7 layouts, `dashboard`, 16 KiB LZ4 + `ZBS1`, 32 icons) |
+| **[ZBee437](https://github.com/steanlab/ZBee437)** | 4.37" | `480×176` (BWRY) | `TLSR8258` | Nebular Pro 437Q-N (`HSEL4Q_04_37M_32`) | `0xFC00` v2 (7 layouts, `dashboard`, 12 KiB LZ4 + `ZBS1`, 32 icons) |
 
 > **Hardware warning:** Flash memory layouts, `SWS` unlock sequences, and pinouts differ significantly even *within* the `4.2"` lineup (`USB-UART` on `XL3N` vs `RP2040 SWire` on `420RN`). Always verify your exact PCB revision before flashing.
 
@@ -51,7 +51,7 @@ Part of the unified **ZBee** open-source Zigbee 3.0 firmware series for surplus 
 
 **Band-cached upper-SRAM renderer:** renders `400×300` BWR graphics via an upper-SRAM 40-row band cache (`4,000 B`) and `2 KB` LZ4 window alongside the `32 KB` deep-sleep retention RAM architecture.
 
-**7 built-in layouts via custom Zigbee cluster `0xFC00`:** supports `classic`, `sensor`, `alert`, `qr`, `chart`, `custom` (full-screen `400×300` LZ+XOR `custom_image`), and `dashboard`, plus runtime orientation (`0° / 90° / 180° / 270°`) for landscape (`400×300`) and portrait (`300×400`) mounting.
+**7 built-in layouts via custom Zigbee cluster `0xFC00` + `ZBS1` 24h Sparklines:** supports `classic`, `sensor`, `alert`, `qr`, `chart`, `custom` (full-screen `400×300` LZ+XOR `custom_image` or compact ~220–300 B `ZBS1` 1–4 sensor 24h sparkline scenes retained across deep sleep in `zbs1_ret[512]` with auto-`custom` switching and hash deduplication), and `dashboard`, plus runtime orientation (`0° / 90° / 180° / 270°`) for landscape (`400×300`) and portrait (`300×400`) mounting.
 
 **32 icons (`48×48` / `32×32` + inline `[icon]` tags) & packed UTF-8 fonts:** crisp weather and sensor icons scaled for the `4.2"` canvas, covering ASCII, German/French/Polish/Lithuanian, and Cyrillic.
 
@@ -111,7 +111,7 @@ advanced:
 
 ### Home Assistant ZHA & Blueprints
 
-Copy [`zha/quirk_zbee420.py`](zha/quirk_zbee420.py) into your ZHA `custom_zha_quirks` directory and add `zha: custom_quirks_path: ...` to `configuration.yaml`. Ready-to-import Blueprints are provided in [`ha/zbee420_sensor.yaml`](ha/zbee420_sensor.yaml), [`ha/zbee420_alert.yaml`](ha/zbee420_alert.yaml), and [`ha/zbee420_nfc_actions.yaml`](ha/zbee420_nfc_actions.yaml).
+Copy [`zha/quirk_zbee420.py`](zha/quirk_zbee420.py) into your ZHA `custom_zha_quirks` directory and add `zha: custom_quirks_path: ...` to `configuration.yaml`. Ready-to-import Blueprints are provided in [`ha/zbee420_sparklines.yaml`](ha/zbee420_sparklines.yaml), [`ha/zbee420_sensor.yaml`](ha/zbee420_sensor.yaml), [`ha/zbee420_alert.yaml`](ha/zbee420_alert.yaml), and [`ha/zbee420_nfc_actions.yaml`](ha/zbee420_nfc_actions.yaml) (and CLI `ZBS1` test generator in [`tools/zbs1_test.py`](tools/zbs1_test.py)).
 
 ## Documentation
 
@@ -122,6 +122,7 @@ Copy [`zha/quirk_zbee420.py`](zha/quirk_zbee420.py) into your ZHA `custom_zha_qu
 | [Recovery & Troubleshooting](docs/RECOVERY.md) | `PA7` / `SWS` lock-out recovery, `PB4` bus collision fixes, deep-sleep recovery |
 | [Recovery Script](tools/unlock_wipe.py) | Standalone Pico MicroPython SWire unlock and BootROM multi-slot wipe utility |
 | [RP2040 SWire Flasher](tools/flash_zbee.py) | CLI flasher for `Stellar Pro 420R-N` (`D5LW`) with `< 0x40000` protection, `--dump`, `--erase-mac`, and `--erase-nv` |
+| [ZBS1 Sparkline Test Tool](tools/zbs1_test.py) | Generates or publishes compact `ZBS1` 1–4 sensor 24h sparkline `custom_image` payloads |
 | [Z2M Converter](z2m/zbee420.mjs) | Zigbee2MQTT external converter for older Z2M builds (`26.146.0+` includes native built-in support) |
 | [ZHA Quirk](zha/quirk_zbee420.py) | Home Assistant ZHA quirk (`0xFC00` + `0x10..0x13` image commands) |
 | [Polaris Pro 420 QN Jig](cad/polaris-420qn-jig/) | OpenSCAD source, STL files, and rear-wall drilling/pogo guide for sealed `Polaris Pro 420 QN` (`HSEL3_04_20M_32`) enclosures |
